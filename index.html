@@ -54,7 +54,7 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 
   <div class="card">
     <div class="grid">
-      <div><label for="from">Starting from</label><input id="from" type="text" value="Farmingville, NY"></div>
+      <div><label for="from">Starting from</label><input id="from" type="text" value="Current location" placeholder="Current location, or type a place"></div>
       <div><label for="to">Going to</label><input id="to" type="text" placeholder="e.g. Hersheypark, PA"></div>
     </div>
     <div class="grid" style="margin-top:12px">
@@ -138,8 +138,11 @@ async function locate(q,key){
   const j=await r.json();const loc=j.places&&j.places[0]&&j.places[0].location;
   geo[q]=loc?[loc.latitude,loc.longitude]:null;return geo[q];
 }
+const isHere=v=>!v||/^(current|my) location$/i.test(v.trim());
+function here(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("This browser can't share your location. Type a starting place instead."));navigator.geolocation.getCurrentPosition(p=>ok({latitude:p.coords.latitude,longitude:p.coords.longitude}),()=>no(new Error("Couldn't get your location. Allow location for this site, or type a starting place.")),{enableHighAccuracy:true,timeout:15000,maximumAge:60000})})}
 async function route(from,to,key){
-  const r=await fetch("https://routes.googleapis.com/directions/v2:computeRoutes",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":key,"X-Goog-FieldMask":"routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration"},body:JSON.stringify({origin:{address:from},destination:{address:to},travelMode:"DRIVE"})});
+  const origin=isHere(from)?{location:{latLng:await here()}}:{address:from};
+  const r=await fetch("https://routes.googleapis.com/directions/v2:computeRoutes",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":key,"X-Goog-FieldMask":"routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration"},body:JSON.stringify({origin,destination:{address:to},travelMode:"DRIVE"})});
   if(!r.ok)throw new Error("Routes API: "+r.status+" "+(await r.text()).slice(0,160));
   const j=await r.json();if(!j.routes||!j.routes.length)throw new Error("Google found no driving route between those places.");
   return j.routes[0];
@@ -166,7 +169,7 @@ async function run(){
   const key=$("key").value.trim(),from=$("from").value.trim(),to=$("to").value.trim();
   const st=$("status");st.className="status";
   if(!key){$("keyBox").open=true;st.textContent="Paste your Google API key first (bottom of the page).";return}
-  if(!from||!to){st.textContent="Fill in both where you're starting and where you're going.";return}
+  if(!to){st.textContent="Fill in where you're going.";return}
   store.set("rs_key",key);$("go").disabled=true;
   try{
     if(!PLACES.length){st.textContent="Loading your saved places…";await loadPlaces()}
@@ -214,7 +217,7 @@ function updateBar(){
   $("count").textContent=picks.length?picks.length+" stop"+(picks.length>1?"s":"")+" picked"+(picks.length>9?" (Google Maps takes 9 at most, so the first 9 are used)":""):"No stops picked";
   if(!trip.to){a.setAttribute("aria-disabled","true");return}
   const wp=picks.slice(0,9).map(p=>p.q).join("|");
-  a.href="https://www.google.com/maps/dir/?api=1&travelmode=driving&origin="+encodeURIComponent(trip.from)+"&destination="+encodeURIComponent(trip.to)+(wp?"&waypoints="+encodeURIComponent(wp):"");
+  a.href="https://www.google.com/maps/dir/?api=1&travelmode=driving"+(isHere(trip.from)?"":"&origin="+encodeURIComponent(trip.from))+"&destination="+encodeURIComponent(trip.to)+(wp?"&waypoints="+encodeURIComponent(wp):"");
   a.setAttribute("aria-disabled","false");
 }
 loadPlaces().then(d=>{$("cacheInfo").textContent+=" Places list updated "+d.updated+" ("+PLACES.length+" spots)."}).catch(()=>{});
