@@ -469,6 +469,41 @@
    "what": "Sushi boats, seafood boil",
    "halal": "Not stated",
    "address": "828 S Oyster Bay Rd, Hicksville, NY 11801"
+  },
+  {
+   "name": "Uyghur Kitchen",
+   "type": "Halal",
+   "what": "Uyghur",
+   "halal": "Yes",
+   "address": "62-08 Woodhaven Blvd, Rego Park, NY 11374"
+  },
+  {
+   "name": "Kabab Fusion",
+   "type": "Halal",
+   "what": "Pakistani BBQ",
+   "halal": "Yes",
+   "address": "70 Forest Ave, Glen Cove, NY 11542"
+  },
+  {
+   "name": "Halal Munchies",
+   "type": "Halal",
+   "what": "Halal platters & burgers",
+   "halal": "Yes",
+   "address": "688 Washington St, Middletown, CT 06457"
+  },
+  {
+   "name": "Sofra Turkish Grill",
+   "type": "Halal",
+   "what": "Turkish / Mediterranean kebabs",
+   "halal": "Yes",
+   "address": "130 Scott Rd, Waterbury, CT"
+  },
+  {
+   "name": "The Royal Garden Restaurant",
+   "type": "All You Can Eat",
+   "what": "Buffet (rooftop)",
+   "halal": "Not stated",
+   "address": "Polwell Carnation Center, Sector 8, Dhaka-Mymensingh Hwy, Uttara, Dhaka"
   }
  ],
  "trips": [
@@ -486,15 +521,111 @@
   },
   {
    "name": "Colebrookdale Railroad",
-   "search": "Colebrookdale Railroad, Boyertown, PA",
+   "search": "Boyertown, Berks County, PA",
    "what": "Long day trip / weekend",
-   "best": "October"
+   "best": "October (fall foliage)"
   },
   {
    "name": "Stowe",
    "search": "Stowe, Vermont",
    "what": "Weekend",
-   "best": "Late Sep – mid Oct; Dec – Mar"
+   "best": "Late Sep – mid Oct (foliage); Dec – Mar (skiing)"
+  },
+  {
+   "name": "Cherry blossoms in Japan",
+   "search": "Kyoto, Japan",
+   "what": "Long trip",
+   "best": "Late Mar – early Apr"
+  },
+  {
+   "name": "French Riviera",
+   "search": "French Riviera, France",
+   "what": "Long trip",
+   "best": "June or September"
+  },
+  {
+   "name": "Edinburgh in autumn",
+   "search": "Edinburgh, Scotland",
+   "what": "Long trip",
+   "best": "Sep – Oct"
+  },
+  {
+   "name": "Swiss Alps in winter",
+   "search": "Swiss Alps, Switzerland",
+   "what": "Long trip",
+   "best": "Dec – Mar"
+  },
+  {
+   "name": "Whale watching",
+   "search": "Iceland",
+   "what": "Long trip",
+   "best": "Jun – Aug"
+  },
+  {
+   "name": "Northern Lights",
+   "search": "Norway",
+   "what": "Long trip",
+   "best": "Late Sep – Mar"
+  },
+  {
+   "name": "Carnival",
+   "search": "Rio de Janeiro, Brazil",
+   "what": "Long trip",
+   "best": "February (dates shift each year)"
+  },
+  {
+   "name": "Bali beaches",
+   "search": "Bali, Indonesia",
+   "what": "Long trip",
+   "best": "Apr – Oct (dry season)"
+  },
+  {
+   "name": "Safari",
+   "search": "Kenya",
+   "what": "Long trip",
+   "best": "Jul – Oct (Great Migration)"
+  },
+  {
+   "name": "Tulip fields",
+   "search": "Netherlands",
+   "what": "Long trip",
+   "best": "Mid-April"
+  },
+  {
+   "name": "Floating markets",
+   "search": "Bangkok, Thailand",
+   "what": "Long trip",
+   "best": "Nov – Feb (cool & dry)"
+  },
+  {
+   "name": "Sahara Desert",
+   "search": "Morocco",
+   "what": "Long trip",
+   "best": "Oct – Apr"
+  },
+  {
+   "name": "Maldives beaches",
+   "search": "Maldives",
+   "what": "Long trip",
+   "best": "Dec – Apr (dry season)"
+  },
+  {
+   "name": "Great Wall of China",
+   "search": "Beijing, China",
+   "what": "Long trip",
+   "best": "Apr – May or Sep – Oct"
+  },
+  {
+   "name": "Istanbul",
+   "search": "Istanbul, Turkey",
+   "what": "Long trip",
+   "best": "Apr – May or Sep – Oct"
+  },
+  {
+   "name": "Kona",
+   "search": "Big Island, Hawaii",
+   "what": "Long trip",
+   "best": "Year-round; Apr – May & Sep – Oct are quieter"
   },
   {
    "name": "Moab (Arches & Canyonlands)",
@@ -511,14 +642,14 @@
   {
    "name": "Bonneville Salt Flats",
    "search": "Bonneville Salt Flats, Utah",
-   "what": "Long trip",
-   "best": "Jul – Oct"
+   "what": "Long trip (add-on)",
+   "best": "Jul – Oct (when dry)"
   },
   {
    "name": "Telluride",
    "search": "Telluride, Colorado",
    "what": "Long trip",
-   "best": "Jun – Sep; Dec – Mar"
+   "best": "Jun – Sep; late Sep for aspens; Dec – Mar for skiing"
   },
   {
    "name": "Olympic National Park",
@@ -530,7 +661,7 @@
    "name": "Yosemite National Park",
    "search": "Yosemite National Park, California",
    "what": "Long trip",
-   "best": "May – Jun or Sep"
+   "best": "May – Jun (waterfalls) or Sep"
   },
   {
    "name": "Kings Canyon National Park",
@@ -543,12 +674,6 @@
    "search": "Sanibel Island, Florida",
    "what": "Long trip",
    "best": "Dec – Apr"
-  },
-  {
-   "name": "Kona",
-   "search": "Kona, Hawaii",
-   "what": "Long trip",
-   "best": "Year-round"
   }
  ]
 }
