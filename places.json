@@ -1,0 +1,554 @@
+{
+ "updated": "2026-11-28",
+ "food": [
+  {
+   "name": "Halal Ramen Wagyuza Kyoto",
+   "type": "Restaurant",
+   "what": "Japanese (A5 wagyu ramen)",
+   "halal": "Yes",
+   "address": "502-2 Kamikorikicho, Nakagyo-ku, Kyoto, Japan"
+  },
+  {
+   "name": "Morjan Seafood",
+   "type": "Restaurant",
+   "what": "Pick-your-own seafood",
+   "halal": "Yes",
+   "address": "25-40 Steinway St, Astoria, NY 11103"
+  },
+  {
+   "name": "The Monster Crab",
+   "type": "All You Can Eat",
+   "what": "AYCE seafood boil",
+   "halal": "Not stated",
+   "address": "173 Morris Ave, Holtsville, NY 11742"
+  },
+  {
+   "name": "New York Beanery",
+   "type": "Restaurant",
+   "what": "Coffee shop",
+   "halal": "Not stated",
+   "address": "114 Merrick Rd, Amityville, NY 11701"
+  },
+  {
+   "name": "Georgio's Coffee Roasters",
+   "type": "Restaurant",
+   "what": "Coffee roaster & café",
+   "halal": "Not stated",
+   "address": "1965 New Hwy, Farmingdale, NY 11735"
+  },
+  {
+   "name": "Tang Yun Noodle House",
+   "type": "Restaurant",
+   "what": "Chinese noodles",
+   "halal": "Not stated",
+   "address": "1759 Middle Country Rd, Centereach, NY"
+  },
+  {
+   "name": "Umi Sushi & Seafood Buffet",
+   "type": "All You Can Eat",
+   "what": "AYCE buffet",
+   "halal": "Not stated",
+   "address": "220-18 Hillside Ave, Queens Village, NY 11427"
+  },
+  {
+   "name": "Chongqing Lao Zao + Arteassan",
+   "type": "Restaurant",
+   "what": "Hot pot + milk tea",
+   "halal": "Not stated",
+   "address": "37-04 Prince St, Flushing, NY 11354"
+  },
+  {
+   "name": "Chicken Lovers",
+   "type": "Restaurant",
+   "what": "Chicken",
+   "halal": "Not stated",
+   "address": "215-09 Northern Blvd, Bayside, NY 11361"
+  },
+  {
+   "name": "Japan Fes",
+   "type": "Restaurant",
+   "what": "Japanese street-food festival",
+   "halal": "Not stated",
+   "address": "8th Ave & W 49th St, New York, NY"
+  },
+  {
+   "name": "OK Ryan",
+   "type": "Restaurant",
+   "what": "Taiwanese",
+   "halal": "Not stated",
+   "address": "41-04 College Point Blvd, Flushing, NY 11355"
+  },
+  {
+   "name": "Caribbean spot (name not in caption)",
+   "type": "Restaurant",
+   "what": "Caribbean",
+   "halal": "Not stated",
+   "address": "393 Bayview Ave, Amityville, NY 11701"
+  },
+  {
+   "name": "Queens Night Market",
+   "type": "Restaurant",
+   "what": "Outdoor night food market",
+   "halal": "Not stated",
+   "address": "47-01 111th St, Queens, NY"
+  },
+  {
+   "name": "Namkeen",
+   "type": "Restaurant",
+   "what": "Muslim-owned",
+   "halal": "Not stated",
+   "address": "338 Bedford Ave, Brooklyn, NY 11249"
+  },
+  {
+   "name": "Dario's Pizza",
+   "type": "Restaurant",
+   "what": "Pizza & more",
+   "halal": "Not stated",
+   "address": "239 Nassau Blvd, West Hempstead, NY 11552"
+  },
+  {
+   "name": "Japan Village",
+   "type": "Restaurant",
+   "what": "Japanese food hall & market",
+   "halal": "Not stated",
+   "address": "934 3rd Ave, Brooklyn, NY 11232"
+  },
+  {
+   "name": "Halal Hibachi Bites",
+   "type": "Restaurant",
+   "what": "Hibachi",
+   "halal": "Yes",
+   "address": "180-06 Hillside Ave, Jamaica, NY 11432"
+  },
+  {
+   "name": "Chatti",
+   "type": "Restaurant",
+   "what": "Kerala (South Indian)",
+   "halal": "Not stated",
+   "address": "252 W 37th St, New York, NY 10018"
+  },
+  {
+   "name": "Kings of Kobe",
+   "type": "All You Can Eat",
+   "what": "Unlimited American wagyu",
+   "halal": "Not stated",
+   "address": "650 W 42nd St, New York, NY 10036"
+  },
+  {
+   "name": "Poblado",
+   "type": "Restaurant",
+   "what": "Colombian steak",
+   "halal": "Not stated",
+   "address": "37-61 79th St, Jackson Heights, NY"
+  },
+  {
+   "name": "Casita RD",
+   "type": "Restaurant",
+   "what": "Dominican brunch",
+   "halal": "Not stated",
+   "address": "866 Merrick Rd, Baldwin, NY 11510"
+  },
+  {
+   "name": "Prime No. 7",
+   "type": "Restaurant",
+   "what": "Halal Korean BBQ",
+   "halal": "Yes",
+   "address": "34-19 Steinway St, Astoria, NY"
+  },
+  {
+   "name": "Phayul",
+   "type": "Restaurant",
+   "what": "Tibetan",
+   "halal": "Not stated",
+   "address": "37-65 74th St, Jackson Heights, NY 11372"
+  },
+  {
+   "name": "YGF Malatang",
+   "type": "Restaurant",
+   "what": "Chinese malatang",
+   "halal": "Not stated",
+   "address": "135-05 40th Rd, Flushing, NY 11354"
+  },
+  {
+   "name": "Tanoreen",
+   "type": "Restaurant",
+   "what": "Middle Eastern",
+   "halal": "Not stated",
+   "address": "7523 3rd Ave, Brooklyn, NY 11209"
+  },
+  {
+   "name": "New York Pho House",
+   "type": "Restaurant",
+   "what": "Vietnamese (pho)",
+   "halal": "Yes",
+   "address": "70-57 Parsons Blvd, Flushing, NY 11365"
+  },
+  {
+   "name": "Cantina Rooftop",
+   "type": "All You Can Eat",
+   "what": "Mexican (AYCE tacos)",
+   "halal": "Not stated",
+   "address": "605 W 48th St, New York, NY"
+  },
+  {
+   "name": "Dough Doughnuts",
+   "type": "Restaurant",
+   "what": "Doughnuts",
+   "halal": "Not stated",
+   "address": "E 78th St & Lexington Ave, New York, NY"
+  },
+  {
+   "name": "Lava Rock Kitchen",
+   "type": "Restaurant",
+   "what": "Italian",
+   "halal": "Yes",
+   "address": "2119 Starling Ave, Bronx, NY 10462"
+  },
+  {
+   "name": "Gao Xiao Pa",
+   "type": "Restaurant",
+   "what": "Chinese street food",
+   "halal": "Not stated",
+   "address": "41-39 Kissena Blvd, Flushing, NY 11355"
+  },
+  {
+   "name": "Ibn Hamido Seafood",
+   "type": "Restaurant",
+   "what": "Egyptian seafood",
+   "halal": "Not stated",
+   "address": "31-29 Ditmars Blvd, Astoria, NY"
+  },
+  {
+   "name": "Hunchos Halal Spot",
+   "type": "Restaurant",
+   "what": "Late-night halal",
+   "halal": "Yes",
+   "address": "24-06 34th Ave, Astoria, NY 11101"
+  },
+  {
+   "name": "The Chai Spot",
+   "type": "Restaurant",
+   "what": "Pakistani chai & samosas",
+   "halal": "Not stated",
+   "address": "156 Mott St, New York, NY 10013"
+  },
+  {
+   "name": "Legasea",
+   "type": "All You Can Eat",
+   "what": "AYCE steak",
+   "halal": "Not stated",
+   "address": "485 7th Ave, New York, NY 10018"
+  },
+  {
+   "name": "Dar Al Yemen",
+   "type": "Restaurant",
+   "what": "Yemeni",
+   "halal": "Not stated",
+   "address": "131-05 Rockaway Blvd, South Ozone Park, NY 11420"
+  },
+  {
+   "name": "Just Halal NY",
+   "type": "Restaurant",
+   "what": "Mexican, Arab street food, American",
+   "halal": "Yes",
+   "address": "205-02 Hillside Ave, Hollis, NY 11423"
+  },
+  {
+   "name": "Your Mother's House",
+   "type": "Restaurant",
+   "what": "American family restaurant",
+   "halal": "Halal menu",
+   "address": "2349 Jericho Tpke, Garden City Park, NY 11040"
+  },
+  {
+   "name": "Brewport Coffee House",
+   "type": "Restaurant",
+   "what": "Coffee",
+   "halal": "Not stated",
+   "address": "129 S Country Rd, Bellport, NY 11713"
+  },
+  {
+   "name": "Kings Coast Coffee Co.",
+   "type": "Restaurant",
+   "what": "Coffee roaster & café",
+   "halal": "Not stated",
+   "address": "55 Carlough Rd, Bohemia, NY 11716"
+  },
+  {
+   "name": "Dark Horse Coffee & Kitchen",
+   "type": "Restaurant",
+   "what": "Café",
+   "halal": "Not stated",
+   "address": "4836 Sunrise Hwy, Sayville, NY 11782"
+  },
+  {
+   "name": "Chong Qing Noodle (New World Mall)",
+   "type": "Restaurant",
+   "what": "Chongqing noodles",
+   "halal": "Not stated",
+   "address": "136-20 Roosevelt Ave, Flushing, NY 11354"
+  },
+  {
+   "name": "New World Uyghur Cuisine",
+   "type": "Restaurant",
+   "what": "Uyghur",
+   "halal": "Not stated",
+   "address": "136-20 Roosevelt Ave, Flushing, NY 11354"
+  },
+  {
+   "name": "Taning Lemon Tea",
+   "type": "Restaurant",
+   "what": "Hand-pounded lemon tea",
+   "halal": "Not stated",
+   "address": "39-07 Prince St, Flushing, NY 11354"
+  },
+  {
+   "name": "TeaPulse",
+   "type": "Restaurant",
+   "what": "Tea",
+   "halal": "Not stated",
+   "address": "37-02 Prince St, Flushing, NY 11354"
+  },
+  {
+   "name": "Crus-Z Family",
+   "type": "Restaurant",
+   "what": "Mexican tacos",
+   "halal": "Not stated",
+   "address": "87-09 Roosevelt Ave, Jackson Heights, NY 11372"
+  },
+  {
+   "name": "Fuska House",
+   "type": "Restaurant",
+   "what": "Bangladeshi street food",
+   "halal": "Not stated",
+   "address": "73-01 37th Ave, Jackson Heights, NY 11372"
+  },
+  {
+   "name": "Purple Dough",
+   "type": "Restaurant",
+   "what": "Filipino ube bakery",
+   "halal": "Not stated",
+   "address": "63-04 39th Ave, Woodside, NY 11377"
+  },
+  {
+   "name": "Pita Grill House",
+   "type": "Halal",
+   "what": "Greek",
+   "halal": "Yes",
+   "address": "2168 Merrick Rd, Merrick, NY 11566"
+  },
+  {
+   "name": "Mars Pho House",
+   "type": "Halal",
+   "what": "Vietnamese (pho)",
+   "halal": "Yes",
+   "address": "4037b Hempstead Tpke, Bethpage, NY 11714"
+  },
+  {
+   "name": "Flaming Hot Halal Grill",
+   "type": "Halal",
+   "what": "Halal grill",
+   "halal": "Not stated",
+   "address": "768 Union Blvd, Allentown, PA 18109"
+  },
+  {
+   "name": "Zaiqa Kabob & Grill",
+   "type": "Halal",
+   "what": "Pakistani/Indian kabob",
+   "halal": "Not stated",
+   "address": "5202 Simpson Ferry Rd, Mechanicsburg, PA 17050"
+  },
+  {
+   "name": "Crispy Halal",
+   "type": "Halal",
+   "what": "Halal fast food",
+   "halal": "Not stated",
+   "address": "209 N 2nd St, Harrisburg, PA 17101"
+  },
+  {
+   "name": "Thai Halal on Main",
+   "type": "Halal",
+   "what": "Thai",
+   "halal": "Not stated",
+   "address": "961 Main St, Northampton, PA 18067"
+  },
+  {
+   "name": "Mad for Chicken – East Meadow",
+   "type": "Halal",
+   "what": "Korean fried chicken",
+   "halal": "Yes",
+   "address": "2065 Hempstead Tpke, East Meadow, NY 11554"
+  },
+  {
+   "name": "Nishaan",
+   "type": "Halal",
+   "what": "Pakistani-American",
+   "halal": "Yes",
+   "address": "160 1st Ave, New York, NY 10009"
+  },
+  {
+   "name": "BK Jani",
+   "type": "Halal",
+   "what": "Pakistani",
+   "halal": "Yes",
+   "address": "679 Grand St, Brooklyn, NY 11211"
+  },
+  {
+   "name": "Fevy's Chicken",
+   "type": "Halal",
+   "what": "Korean fried chicken",
+   "halal": "Yes",
+   "address": "74-02 Grand Ave, Elmhurst, NY 11373"
+  },
+  {
+   "name": "Yoyo Chicken",
+   "type": "Halal",
+   "what": "Chicken & smash burgers",
+   "halal": "Yes",
+   "address": "185-16 Horace Harding Expy, Fresh Meadows, NY 11365"
+  },
+  {
+   "name": "Affy's Grill",
+   "type": "Halal",
+   "what": "Halal steakhouse",
+   "halal": "Yes",
+   "address": "69-67 Grand Ave, Maspeth, NY 11378"
+  },
+  {
+   "name": "Momo Crave",
+   "type": "Halal",
+   "what": "Nepali momos",
+   "halal": "Yes",
+   "address": "38-01 69th St, Woodside, NY 11377"
+  },
+  {
+   "name": "Laghman Express",
+   "type": "Halal",
+   "what": "Uyghur / Central Asian",
+   "halal": "Yes",
+   "address": "2376 Coney Island Ave, Brooklyn, NY 11223"
+  },
+  {
+   "name": "Nur Thai",
+   "type": "Halal",
+   "what": "Thai",
+   "halal": "Yes",
+   "address": "31-01 34th Ave, Astoria, NY 11106"
+  },
+  {
+   "name": "Cinnabar Sushi",
+   "type": "All You Can Eat",
+   "what": "Sushi, hibachi, seafood boil",
+   "halal": "Not stated",
+   "address": "45 Carmans Rd, Massapequa, NY 11758"
+  },
+  {
+   "name": "Kiseki Sushi",
+   "type": "All You Can Eat",
+   "what": "Japanese + hibachi",
+   "halal": "Not stated",
+   "address": "33 E Main St, Bay Shore, NY"
+  },
+  {
+   "name": "Wuyang Casa BBQ",
+   "type": "All You Can Eat",
+   "what": "Japanese BBQ",
+   "halal": "Not stated",
+   "address": "2880 Middle Country Rd, Lake Grove, NY"
+  },
+  {
+   "name": "DJ's International Buffet",
+   "type": "All You Can Eat",
+   "what": "International buffet",
+   "halal": "Not stated",
+   "address": "1100 Stewart Ave, Garden City, NY 11530"
+  },
+  {
+   "name": "Sexy Crab Hicksville",
+   "type": "All You Can Eat",
+   "what": "Sushi boats, seafood boil",
+   "halal": "Not stated",
+   "address": "828 S Oyster Bay Rd, Hicksville, NY 11801"
+  }
+ ],
+ "trips": [
+  {
+   "name": "Christmas in New York",
+   "search": "Rockefeller Center, New York, NY",
+   "what": "Day trip",
+   "best": "Late Nov – Dec"
+  },
+  {
+   "name": "Japan Village",
+   "search": "934 3rd Ave, Brooklyn, NY",
+   "what": "Day trip",
+   "best": "Year-round"
+  },
+  {
+   "name": "Colebrookdale Railroad",
+   "search": "Colebrookdale Railroad, Boyertown, PA",
+   "what": "Long day trip / weekend",
+   "best": "October"
+  },
+  {
+   "name": "Stowe",
+   "search": "Stowe, Vermont",
+   "what": "Weekend",
+   "best": "Late Sep – mid Oct; Dec – Mar"
+  },
+  {
+   "name": "Moab (Arches & Canyonlands)",
+   "search": "Moab, Utah",
+   "what": "Long trip",
+   "best": "Mar – May or Sep – Oct"
+  },
+  {
+   "name": "Zion National Park",
+   "search": "Zion National Park, Utah",
+   "what": "Long trip",
+   "best": "Apr – May or Sep – Nov"
+  },
+  {
+   "name": "Bonneville Salt Flats",
+   "search": "Bonneville Salt Flats, Utah",
+   "what": "Long trip",
+   "best": "Jul – Oct"
+  },
+  {
+   "name": "Telluride",
+   "search": "Telluride, Colorado",
+   "what": "Long trip",
+   "best": "Jun – Sep; Dec – Mar"
+  },
+  {
+   "name": "Olympic National Park",
+   "search": "Olympic National Park, Washington",
+   "what": "Long trip",
+   "best": "Jul – Sep"
+  },
+  {
+   "name": "Yosemite National Park",
+   "search": "Yosemite National Park, California",
+   "what": "Long trip",
+   "best": "May – Jun or Sep"
+  },
+  {
+   "name": "Kings Canyon National Park",
+   "search": "Kings Canyon National Park, California",
+   "what": "Long trip",
+   "best": "Jun – Sep"
+  },
+  {
+   "name": "Sanibel Island",
+   "search": "Sanibel Island, Florida",
+   "what": "Long trip",
+   "best": "Dec – Apr"
+  },
+  {
+   "name": "Kona",
+   "search": "Kona, Hawaii",
+   "what": "Long trip",
+   "best": "Year-round"
+  }
+ ]
+}
