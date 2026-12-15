@@ -45,12 +45,23 @@ button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 18p
 .bar a{background:var(--sign);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px;min-height:44px}
 .bar a[aria-disabled=true]{opacity:.5;pointer-events:none}
 details summary{cursor:pointer;font-weight:600;min-height:32px}
+.auth{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:-8px 0 20px}
+.btn2{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.gbtn{background:#fff;color:#1f1f1f;border:1px solid #dadce0;display:inline-flex;gap:10px;align-items:center}
+select,textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.mine{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.mine:first-child{border-top:0}
+.del{background:transparent;color:#c0392b;border:1px solid var(--line);padding:8px 12px;flex:none}
+h2{font-size:20px;margin:0 0 6px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Saved spots on your way</h1>
   <p class="sub">Type where you're driving. You'll see the places from your saved reels that are close to the route, then open the trip in Google Maps with your picks as stops.</p>
+  <div class="auth"><span class="small" id="who">You're viewing a sample list. Sign in to use your own.</span>
+    <span><button class="gbtn" id="signin"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
+    <button class="btn2" id="signout" hidden>Sign out</button></span></div>
 
   <div class="card">
     <div class="grid">
@@ -82,6 +93,35 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
     <div id="list"></div>
   </div>
 
+  <div class="card" id="mineCard" hidden>
+    <h2>My places <span class="small" id="mineCount"></span></h2>
+    <div id="mineList"></div>
+    <p class="small" id="mineEmpty" hidden>Your list is empty. Add your first spot below.</p>
+    <button class="btn2" id="importBtn" hidden style="margin-top:8px">Copy the starter list into my places</button>
+    <details id="addBox" style="margin-top:12px">
+      <summary>+ Add a place</summary>
+      <form id="addForm" style="margin-top:10px">
+        <div class="grid">
+          <div><label for="fKind">What is it?</label><select id="fKind"><option value="food">Food spot</option><option value="trip">Trip / place to visit</option></select></div>
+          <div><label for="fName">Name</label><input id="fName" type="text" required placeholder="e.g. Pita Grill House"></div>
+        </div>
+        <div style="margin-top:12px"><label for="fAddr" id="fAddrL">Address</label><input id="fAddr" type="text" required placeholder="Street, town, state"></div>
+        <div class="grid food" style="margin-top:12px">
+          <div><label for="fType">Type</label><select id="fType"><option>Restaurant</option><option>Halal</option><option>All You Can Eat</option><option>Coffee</option><option>Dessert</option></select></div>
+          <div><label for="fHalal">Halal?</label><select id="fHalal"><option>Not stated</option><option>Yes</option><option>Halal menu</option></select></div>
+        </div>
+        <div class="grid" style="margin-top:12px">
+          <div><label for="fWhat">Cuisine or trip type</label><input id="fWhat" type="text" placeholder="e.g. Greek, Day trip"></div>
+          <div class="trip" hidden><label for="fBest">Best time to go</label><input id="fBest" type="text" placeholder="e.g. Sep – Oct, Year-round"></div>
+        </div>
+        <div style="margin-top:12px"><label for="fReel">Reel link (optional)</label><input id="fReel" type="text" placeholder="https://www.instagram.com/reel/..."></div>
+        <div style="margin-top:12px"><label for="fNotes">Notes (optional)</label><input id="fNotes" type="text" placeholder="What to order, prices…"></div>
+        <button class="go" type="submit">Save place</button>
+        <p class="status" id="addStatus"></p>
+      </form>
+    </details>
+  </div>
+
   <div class="card">
     <details id="keyBox">
       <summary>Google API key</summary>
@@ -94,13 +134,28 @@ details summary{cursor:pointer;font-weight:600;min-height:32px}
 
 <div class="bar"><span class="small" id="count">No stops picked</span><a id="maps" href="#" target="_blank" rel="noopener" aria-disabled="true">Open in Google Maps</a></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
+const SB_URL="https://qscuvolatoqrosgmmgov.supabase.co",SB_KEY="sb_publishable_SbH1XfHSgWV7i_m-5fc5ZA_1CPuWI82";
+const sb=window.supabase?window.supabase.createClient(SB_URL,SB_KEY):null;
+let user=null,MINE=[];
 // ---- Data from "My Saved Reels – Food & Travel" (Food + Trips & Travel tabs) ----
 let PLACES=[];
-async function loadPlaces(){
+async function starter(){
   const r=await fetch("places.json?v="+Date.now());if(!r.ok)throw new Error("Could not load places.json");
-  const d=await r.json();
+  return r.json();
+}
+async function loadPlaces(){
+  if(user){
+    const {data,error}=await sb.from("places").select("*").order("created_at",{ascending:false});
+    if(error)throw new Error("Couldn't load your places: "+error.message);
+    MINE=data;
+    PLACES=data.map(p=>({id:p.id,name:p.name,type:p.kind==="trip"?"Trip":(p.type||"Restaurant"),what:p.what||"",halal:p.halal,best:p.best_time||"",q:p.address,kind:p.kind,lat:p.lat,lng:p.lng}));
+    PLACES.forEach(p=>{if(p.lat!=null&&p.lng!=null)geo[p.q]=[p.lat,p.lng]});
+    renderMine();return;
+  }
+  const d=await starter();
   PLACES=[...d.food.map(p=>({name:p.name,type:p.type,what:p.what,halal:p.halal,q:p.address,kind:"food"})),...d.trips.map(p=>({name:p.name,type:"Trip",what:p.what,best:p.best,q:p.search,kind:"trip"}))];
   return d;
 }
@@ -173,11 +228,13 @@ async function run(){
   store.set("rs_key",key);$("go").disabled=true;
   try{
     if(!PLACES.length){st.textContent="Loading your saved places…";await loadPlaces()}
+    if(!PLACES.length){st.textContent=user?"Your list is empty. Add a place under My places first.":"No places loaded.";return}
     st.textContent="Getting the route…";
     const rt=await route(from,to,key);
     const pts=decode(rt.polyline.encodedPolyline),cum=cumulative(pts),total=cum[cum.length-1]||1;
     const types=[...document.querySelectorAll(".ty:checked")].map(x=>x.value);
-    let pool=PLACES.filter(p=>types.includes(p.type));
+    const bucket=p=>p.kind==="trip"?"Trip":(["Halal","All You Can Eat"].includes(p.type)?p.type:"Restaurant");
+    let pool=PLACES.filter(p=>types.includes(bucket(p)));
     if($("halalOnly").checked)pool=pool.filter(p=>p.kind==="trip"||p.halal==="Yes"||p.halal==="Halal menu");
     if($("seasonOnly").checked)pool=pool.filter(p=>p.kind!=="trip"||inSeason(p));
     const todo=pool.filter(p=>!(p.q in geo));let done=0;
@@ -186,6 +243,7 @@ async function run(){
       st.textContent="Finding your saved places on the map… "+done+" of "+todo.length;saveGeo();
     }
     saveGeo();
+    if(user)pool.filter(p=>p.id&&p.lat==null&&geo[p.q]).forEach(p=>{p.lat=geo[p.q][0];p.lng=geo[p.q][1];sb.from("places").update({lat:p.lat,lng:p.lng}).eq("id",p.id).then(()=>{})});
     const max=parseFloat($("detour").value)||5;
     found=pool.filter(p=>geo[p.q]).map(p=>{const [d,a]=nearRoute(geo[p.q],pts,cum,total);return {...p,d,a,ll:geo[p.q]}}).filter(p=>p.d<=max).sort((x,y)=>x.a-y.a);
     trip={from,to,miles:rt.distanceMeters/1609.34,hrs:parseInt(rt.duration)/3600};
@@ -220,7 +278,52 @@ function updateBar(){
   a.href="https://www.google.com/maps/dir/?api=1&travelmode=driving"+(isHere(trip.from)?"":"&origin="+encodeURIComponent(trip.from))+"&destination="+encodeURIComponent(trip.to)+(wp?"&waypoints="+encodeURIComponent(wp):"");
   a.setAttribute("aria-disabled","false");
 }
-loadPlaces().then(d=>{$("cacheInfo").textContent+=" Places list updated "+d.updated+" ("+PLACES.length+" spots)."}).catch(()=>{});
+// ---- Sign-in and my places ----
+function setUser(u){
+  user=u||null;PLACES=[];found=[];$("results").hidden=true;
+  $("signin").hidden=!!user;$("signout").hidden=!user;$("mineCard").hidden=!user;
+  $("who").textContent=user?"Signed in as "+(user.email||"you")+". You're using your own list.":"You're viewing a sample list. Sign in to use your own.";
+  loadPlaces().catch(e=>{$("status").className="status err";$("status").textContent=e.message});
+}
+function renderMine(){
+  $("mineCount").textContent=MINE.length?"("+MINE.length+")":"";
+  $("mineEmpty").hidden=MINE.length>0;$("importBtn").hidden=MINE.length>0;
+  $("mineList").innerHTML=MINE.map(p=>`<div class="mine"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':""}<span class="tag">${esc(p.kind==="trip"?"Trip":(p.type||"Restaurant"))}</span><br><span class="small">${esc(p.address||"")}</span></span><button class="del" data-id="${esc(p.id)}">Delete</button></div>`).join("");
+}
+$("mineList").addEventListener("click",async e=>{
+  const b=e.target.closest(".del");if(!b)return;
+  if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Tap again to delete";setTimeout(()=>{b.dataset.armed="";b.textContent="Delete"},3000);return}
+  b.disabled=true;const {error}=await sb.from("places").delete().eq("id",b.dataset.id);
+  if(error){b.textContent="Couldn't delete";return}
+  await loadPlaces();
+});
+$("fKind").addEventListener("change",()=>{const t=$("fKind").value==="trip";document.querySelectorAll("#addForm .food").forEach(x=>x.hidden=t);document.querySelectorAll("#addForm .trip").forEach(x=>x.hidden=!t);$("fAddrL").textContent=t?"Place and town (e.g. Stowe, Vermont)":"Address";$("fAddr").placeholder=t?"Place, town or park name":"Street, town, state"});
+$("addForm").addEventListener("submit",async e=>{
+  e.preventDefault();const st=$("addStatus");st.className="status";
+  const kind=$("fKind").value,row={kind,name:$("fName").value.trim(),address:$("fAddr").value.trim(),what:$("fWhat").value.trim()||null,reel_url:$("fReel").value.trim()||null,notes:$("fNotes").value.trim()||null};
+  if(kind==="trip"){row.type="Trip";row.best_time=$("fBest").value.trim()||"Year-round";row.halal=null}else{row.type=$("fType").value;row.halal=$("fHalal").value}
+  if(!row.name||!row.address){st.textContent="Name and address are needed.";return}
+  st.textContent="Saving…";const {error}=await sb.from("places").insert(row);
+  if(error){st.className="status err";st.textContent="Couldn't save: "+error.message;return}
+  $("addForm").reset();$("fKind").dispatchEvent(new Event("change"));st.textContent="Saved "+row.name+".";await loadPlaces();
+});
+$("importBtn").addEventListener("click",async()=>{
+  const b=$("importBtn");b.disabled=true;b.textContent="Copying…";
+  try{const d=await starter();
+    const rows=[...d.food.map(p=>({kind:"food",name:p.name,type:p.type,what:p.what,halal:p.halal,address:p.address})),...d.trips.map(p=>({kind:"trip",name:p.name,type:"Trip",what:p.what,best_time:p.best,address:p.search,halal:null}))];
+    const {error}=await sb.from("places").insert(rows);if(error)throw error;await loadPlaces();
+  }catch(e){b.textContent="Couldn't copy: "+(e.message||e);return}
+  b.disabled=false;b.textContent="Copy the starter list into my places";
+});
+$("signin").addEventListener("click",async()=>{
+  if(!sb){$("who").textContent="Sign-in couldn't load. Check your connection and refresh.";return}
+  const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});
+  if(error)$("who").textContent="Sign-in failed: "+error.message;
+});
+$("signout").addEventListener("click",async()=>{await sb.auth.signOut();setUser(null)});
+if(sb){sb.auth.getSession().then(({data})=>setUser(data.session&&data.session.user));sb.auth.onAuthStateChange((ev,ses)=>{const u=ses&&ses.user;if((u&&u.id)!==(user&&user.id))setUser(u)})}
+else setUser(null);
+
 $("go").addEventListener("click",run);
 $("to").addEventListener("keydown",e=>{if(e.key==="Enter")run()});
 $("list").addEventListener("change",()=>{drawStrip();updateBar()});
