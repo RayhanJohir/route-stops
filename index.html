@@ -60,7 +60,7 @@ h2{font-size:20px;margin:0 0 6px}
 <div class="wrap">
   <h1>Saved spots on your way</h1>
   <p class="sub">Type where you're driving. You'll see the places from your saved reels that are close to the route, then open the trip in Google Maps with your picks as stops.</p>
-  <div class="auth"><span class="small" id="who">You're viewing a sample list. Sign in to use your own.</span>
+  <div class="auth"><span class="small" id="who">You're viewing a sample list. Sign in with Google to search and keep your own list.</span>
     <span><button class="gbtn" id="signin"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
     <button class="btn2" id="signout" hidden>Sign out</button></span></div>
 
@@ -123,14 +123,7 @@ h2{font-size:20px;margin:0 0 6px}
     </details>
   </div>
 
-  <div class="card">
-    <details id="keyBox">
-      <summary>Google API key</summary>
-      <p class="small">Your key is saved only in this browser. It needs the Routes API and Places API (New) turned on. Restrict it to this website's address in Google Cloud (Application restrictions → Websites).</p>
-      <input id="key" type="password" placeholder="Paste your API key" autocomplete="off">
-      <p class="small" id="cacheInfo"></p>
-    </details>
-  </div>
+  <p class="small" id="cacheInfo"></p>
 </div>
 
 <div class="bar"><span class="small" id="count">No stops picked</span><a id="maps" href="#" target="_blank" rel="noopener" aria-disabled="true">Open in Google Maps</a></div>
@@ -180,26 +173,29 @@ function inSeason(p){const now=new Date().getMonth();const m=months(p.best||"");
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let geo={};try{geo=JSON.parse(store.get("rs_geo")||"{}")}catch(e){geo={}}
-$("key").value=store.get("rs_key")||"";
-if(!$("key").value)$("keyBox").open=true;
-$("key").addEventListener("change",()=>store.set("rs_key",$("key").value.trim()));
 const saveGeo=()=>{store.set("rs_geo",JSON.stringify(geo));$("cacheInfo").textContent=Object.keys(geo).length+" places located and saved in this browser."};
 saveGeo();
 
 // ---- Google calls ----
-async function locate(q,key){
+const API="https://route-stops-api.rayhanjohir.workers.dev";
+async function api(path,body){
+  const {data}=await sb.auth.getSession();const tok=data.session&&data.session.access_token;
+  if(!tok)throw new Error("Please sign in with Google first (button at the top).");
+  const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify(body)});
+  if(!r.ok){let m="";try{const j=await r.json();m=(j.error&&(j.error.message||j.error))||""}catch(e){}throw new Error((r.status===401?"Please sign in again. ":"Server error "+r.status+". ")+m)}
+  return r;
+}
+async function locate(q){
   if(geo[q])return geo[q];
-  const r=await fetch("https://places.googleapis.com/v1/places:searchText",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":key,"X-Goog-FieldMask":"places.location"},body:JSON.stringify({textQuery:q,pageSize:1})});
-  if(!r.ok)throw new Error("Places API: "+r.status+" "+(await r.text()).slice(0,160));
+  const r=await api("/locate",{q});
   const j=await r.json();const loc=j.places&&j.places[0]&&j.places[0].location;
   geo[q]=loc?[loc.latitude,loc.longitude]:null;return geo[q];
 }
 const isHere=v=>!v||/^(current|my) location$/i.test(v.trim());
 function here(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("This browser can't share your location. Type a starting place instead."));navigator.geolocation.getCurrentPosition(p=>ok({latitude:p.coords.latitude,longitude:p.coords.longitude}),()=>no(new Error("Couldn't get your location. Allow location for this site, or type a starting place.")),{enableHighAccuracy:true,timeout:15000,maximumAge:60000})})}
-async function route(from,to,key){
+async function route(from,to){
   const origin=isHere(from)?{location:{latLng:await here()}}:{address:from};
-  const r=await fetch("https://routes.googleapis.com/directions/v2:computeRoutes",{method:"POST",headers:{"Content-Type":"application/json","X-Goog-Api-Key":key,"X-Goog-FieldMask":"routes.polyline.encodedPolyline,routes.distanceMeters,routes.duration"},body:JSON.stringify({origin,destination:{address:to},travelMode:"DRIVE"})});
-  if(!r.ok)throw new Error("Routes API: "+r.status+" "+(await r.text()).slice(0,160));
+  const r=await api("/route",{origin,destination:{address:to}});
   const j=await r.json();if(!j.routes||!j.routes.length)throw new Error("Google found no driving route between those places.");
   return j.routes[0];
 }
@@ -222,16 +218,16 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 let found=[],trip={};
 
 async function run(){
-  const key=$("key").value.trim(),from=$("from").value.trim(),to=$("to").value.trim();
+  const from=$("from").value.trim(),to=$("to").value.trim();
   const st=$("status");st.className="status";
-  if(!key){$("keyBox").open=true;st.textContent="Paste your Google API key first (bottom of the page).";return}
+  if(!user){st.textContent="Sign in with Google first (button at the top) to search your route.";return}
   if(!to){st.textContent="Fill in where you're going.";return}
-  store.set("rs_key",key);$("go").disabled=true;
+  $("go").disabled=true;
   try{
     if(!PLACES.length){st.textContent="Loading your saved places…";await loadPlaces()}
     if(!PLACES.length){st.textContent=user?"Your list is empty. Add a place under My places first.":"No places loaded.";return}
     st.textContent="Getting the route…";
-    const rt=await route(from,to,key);
+    const rt=await route(from,to);
     const pts=decode(rt.polyline.encodedPolyline),cum=cumulative(pts),total=cum[cum.length-1]||1;
     const types=[...document.querySelectorAll(".ty:checked")].map(x=>x.value);
     const bucket=p=>p.kind==="trip"?"Trip":(["Halal","All You Can Eat"].includes(p.type)?p.type:"Restaurant");
@@ -240,7 +236,7 @@ async function run(){
     if($("seasonOnly").checked)pool=pool.filter(p=>p.kind!=="trip"||inSeason(p));
     const todo=pool.filter(p=>!(p.q in geo));let done=0;
     for(let i=0;i<todo.length;i+=5){
-      await Promise.all(todo.slice(i,i+5).map(p=>locate(p.q,key).catch(e=>{throw e}).finally(()=>{done++})));
+      await Promise.all(todo.slice(i,i+5).map(p=>locate(p.q).catch(e=>{throw e}).finally(()=>{done++})));
       st.textContent="Finding your saved places on the map… "+done+" of "+todo.length;saveGeo();
     }
     saveGeo();
@@ -249,7 +245,7 @@ async function run(){
     found=pool.filter(p=>geo[p.q]).map(p=>{const [d,a]=nearRoute(geo[p.q],pts,cum,total);return {...p,d,a,ll:geo[p.q]}}).filter(p=>p.d<=max).sort((x,y)=>x.a-y.a);
     trip={from,to,miles:rt.distanceMeters/1609.34,hrs:parseInt(rt.duration)/3600};
     st.textContent="";render();
-  }catch(e){st.className="status err";st.textContent=e.message+" — check the key and that Routes API and Places API (New) are turned on."}
+  }catch(e){st.className="status err";st.textContent=e.message+""}
   finally{$("go").disabled=false}
 }
 
@@ -283,7 +279,7 @@ function updateBar(){
 function setUser(u){
   user=u||null;PLACES=[];found=[];$("results").hidden=true;
   $("signin").hidden=!!user;$("signout").hidden=!user;$("mineCard").hidden=!user;
-  $("who").textContent=user?"Signed in as "+(user.email||"you")+". You're using your own list.":"You're viewing a sample list. Sign in to use your own.";
+  $("who").textContent=user?"Signed in as "+(user.email||"you")+". You're using your own list.":"You're viewing a sample list. Sign in with Google to search and keep your own list.";
   loadPlaces().catch(e=>{$("status").className="status err";$("status").textContent=e.message});
 }
 function renderMine(){
