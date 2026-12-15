@@ -81,6 +81,47 @@ export default {
       return reply(await g.json(), g.status, origin);
     }
 
+    // Read a reel's caption from Instagram
+    if (path === "/reel") {
+      const m = String(body.url || "").match(/instagram\.com\/(?:[\w.]+\/)?(?:reel|reels|p)\/([\w-]+)/);
+      if (!m) return reply({ error: "That doesn't look like an Instagram reel link" }, 400, origin);
+      const page = "https://www.instagram.com/p/" + m[1] + "/";
+      let html = "";
+      for (const ua of ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"]) {
+        const r = await fetch(page, { headers: { "User-Agent": ua, "Accept-Language": "en-US,en;q=0.9" }, redirect: "follow" });
+        html = await r.text();
+        if (/og:description/.test(html)) break;
+      }
+      const meta = (p) => {
+        const x = html.match(new RegExp('<meta[^>]+property="' + p + '"[^>]+content="([^"]*)"')) ||
+                  html.match(new RegExp('<meta[^>]+content="([^"]*)"[^>]+property="' + p + '"'));
+        return x ? x[1].replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : "";
+      };
+      const desc = meta("og:description"), title = meta("og:title");
+      if (!desc && !title) return reply({ error: "Instagram didn't share this reel's caption", blocked: true }, 200, origin);
+      // og:description looks like: 123 likes, 4 comments - creator on Date: "caption..."
+      const cap = desc.match(/:\s*"([\s\S]*)"\s*\.?\s*$/);
+      const who = desc.match(/-\s*([\w.]+)\s+on\s/);
+      return reply({ caption: cap ? cap[1] : desc, creator: who ? who[1] : "", title, url: "https://www.instagram.com/reel/" + m[1] + "/" }, 200, origin);
+    }
+
+    // Search for a business by name to get its address
+    if (path === "/find") {
+      const q = String(body.q || "").slice(0, 300);
+      if (!q) return reply({ error: "Need q" }, 400, origin);
+      const g = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": env.GOOGLE_KEY,
+          "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location",
+        },
+        body: JSON.stringify({ textQuery: q, pageSize: 3 }),
+      });
+      return reply(await g.json(), g.status, origin);
+    }
+
     return reply({ error: "Unknown path" }, 404, origin);
   },
 };

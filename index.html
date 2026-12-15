@@ -102,11 +102,15 @@ h2{font-size:20px;margin:0 0 6px}
     <details id="addBox" style="margin-top:12px">
       <summary>+ Add a place</summary>
       <form id="addForm" style="margin-top:10px">
+        <label for="fReel">Paste a reel link (optional)</label>
+        <div style="display:flex;gap:8px"><input id="fReel" type="text" placeholder="https://www.instagram.com/reel/..."><button type="button" class="btn2" id="readReel" style="flex:none">Read reel</button></div>
+        <div id="capBox" class="small" hidden style="margin:8px 0 0;padding:10px;border:1px solid var(--line);border-radius:10px;white-space:pre-wrap;max-height:180px;overflow:auto"></div>
+        <div style="height:12px"></div>
         <div class="grid">
           <div><label for="fKind">What is it?</label><select id="fKind"><option value="food">Food spot</option><option value="trip">Trip / place to visit</option></select></div>
-          <div><label for="fName">Name</label><input id="fName" type="text" required placeholder="e.g. Pita Grill House"></div>
+          <div><label for="fName">Name</label><div style="display:flex;gap:8px"><input id="fName" type="text" required placeholder="e.g. Pita Grill House"><button type="button" class="btn2" id="findAddr" style="flex:none">Find address</button></div></div>
         </div>
-        <div style="margin-top:12px"><label for="fAddr" id="fAddrL">Address</label><input id="fAddr" type="text" required placeholder="Street, town, state"></div>
+        <div style="margin-top:12px"><label for="fAddr" id="fAddrL">Address</label><input id="fAddr" type="text" required placeholder="Street, town, state"><div id="addrPicks"></div></div>
         <div class="grid food" style="margin-top:12px">
           <div><label for="fType">Type</label><select id="fType"><option>Restaurant</option><option>Halal</option><option>All You Can Eat</option><option>Coffee</option><option>Dessert</option></select></div>
           <div><label for="fHalal">Halal?</label><select id="fHalal"><option>Not stated</option><option>Yes</option><option>Halal menu</option></select></div>
@@ -115,7 +119,6 @@ h2{font-size:20px;margin:0 0 6px}
           <div><label for="fWhat">Cuisine or trip type</label><input id="fWhat" type="text" placeholder="e.g. Greek, Day trip"></div>
           <div class="trip" hidden><label for="fBest">Best time to go</label><input id="fBest" type="text" placeholder="e.g. Sep – Oct, Year-round"></div>
         </div>
-        <div style="margin-top:12px"><label for="fReel">Reel link (optional)</label><input id="fReel" type="text" placeholder="https://www.instagram.com/reel/..."></div>
         <div style="margin-top:12px"><label for="fNotes">Notes (optional)</label><input id="fNotes" type="text" placeholder="What to order, prices…"></div>
         <button class="go" type="submit">Save place</button>
         <p class="status" id="addStatus"></p>
@@ -302,7 +305,28 @@ $("addForm").addEventListener("submit",async e=>{
   if(!row.name||!row.address){st.textContent="Name and address are needed.";return}
   st.textContent="Saving…";const {error}=await sb.from("places").insert(row);
   if(error){st.className="status err";st.textContent="Couldn't save: "+error.message;return}
-  $("addForm").reset();$("fKind").dispatchEvent(new Event("change"));st.textContent="Saved "+row.name+".";await loadPlaces();
+  $("addForm").reset();$("capBox").hidden=true;$("addrPicks").innerHTML="";$("fKind").dispatchEvent(new Event("change"));st.textContent="Saved "+row.name+".";await loadPlaces();
+});
+$("readReel").addEventListener("click",async()=>{
+  const b=$("readReel"),box=$("capBox"),url=$("fReel").value.trim();if(!url)return;
+  b.disabled=true;b.textContent="Reading…";box.hidden=false;box.textContent="";
+  try{const r=await api("/reel",{url});const j=await r.json();
+    if(j.blocked||j.error){box.textContent="Instagram didn't share this reel's caption. Type the place's name below and tap Find address.";}
+    else{box.textContent=(j.creator?"@"+j.creator+": ":"")+(j.caption||j.title||"");if(j.url)$("fReel").value=j.url;
+      if(!$("fNotes").value)$("fNotes").value=(j.caption||"").replace(/\s+/g," ").slice(0,200);
+      if(/halal/i.test(j.caption||"")){$("fHalal").value="Yes"}}
+  }catch(e){box.textContent=e.message}
+  b.disabled=false;b.textContent="Read reel";
+});
+$("findAddr").addEventListener("click",async()=>{
+  const b=$("findAddr"),q=$("fName").value.trim(),out=$("addrPicks");if(!q){$("fName").focus();return}
+  b.disabled=true;b.textContent="Searching…";out.innerHTML="";
+  try{const r=await api("/find",{q:q+(/\b(ny|nj|pa|ct)\b/i.test(q)?"":" near Long Island NY")});const j=await r.json();
+    const ps=(j.places||[]);
+    out.innerHTML=ps.length?'<p class="small" style="margin:8px 0 4px">Tap the right one:</p>'+ps.map((p,i)=>`<button type="button" class="btn2 pick" data-i="${i}" style="display:block;width:100%;text-align:left;margin-top:6px"><b>${esc(p.displayName&&p.displayName.text||"")}</b><br><span class="small">${esc(p.formattedAddress||"")}</span></button>`).join(""):'<p class="small">No match found. Type the address yourself.</p>';
+    out.onclick=e=>{const k=e.target.closest(".pick");if(!k)return;const p=ps[+k.dataset.i];$("fAddr").value=p.formattedAddress||"";if(p.displayName&&p.displayName.text)$("fName").value=p.displayName.text;out.innerHTML=""};
+  }catch(e){out.innerHTML='<p class="small err">'+esc(e.message)+'</p>'}
+  b.disabled=false;b.textContent="Find address";
 });
 $("importBtn").addEventListener("click",async()=>{
   const b=$("importBtn");b.disabled=true;b.textContent="Copying…";
