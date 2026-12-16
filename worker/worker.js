@@ -99,7 +99,18 @@ export default {
         return x ? x[1].replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">") : "";
       };
       const desc = meta("og:description"), title = meta("og:title");
-      if (!desc && !title) return reply({ error: "Instagram didn't share this reel's caption", blocked: true }, 200, origin);
+      if (!desc && !title) {
+        // Backup: Instagram's embed page usually still carries the caption.
+        const er = await fetch("https://www.instagram.com/p/" + m[1] + "/embed/captioned/", {
+          headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", "Accept-Language": "en-US,en;q=0.9" },
+        });
+        const eh = await er.text();
+        const block = (eh.match(/<div class="Caption"[^>]*>([\s\S]*?)<div class="CaptionComments/) || eh.match(/<div class="Caption"[^>]*>([\s\S]*?)<\/div>/) || [])[1] || "";
+        const creator = (block.match(/class="CaptionUsername"[^>]*>([^<]+)</) || [])[1] || "";
+        const text = block.replace(/<a[^>]*class="CaptionUsername"[^>]*>[^<]*<\/a>/, "").replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "").trim();
+        if (text) return reply({ caption: text, creator: creator.trim(), title: "", url: "https://www.instagram.com/reel/" + m[1] + "/", via: "embed" }, 200, origin);
+        return reply({ error: "Instagram didn't share this reel's caption", blocked: true }, 200, origin);
+      }
       // og:description looks like: 123 likes, 4 comments - creator on Date: "caption..."
       const cap = desc.match(/:\s*"([\s\S]*)"\s*\.?\s*$/);
       const who = desc.match(/-\s*([\w.]+)\s+on\s/);

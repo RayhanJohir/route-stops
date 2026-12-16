@@ -1,0 +1,5 @@
+name = "route-stops-api"
+main = "worker/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+account_id = "ea38db8b38964a8c18ddc6abe096e497"
