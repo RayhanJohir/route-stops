@@ -60,7 +60,7 @@ h2{font-size:20px;margin:0 0 6px}
 <div class="wrap">
   <h1>Saved spots on your way</h1>
   <p class="sub">Type where you're driving. You'll see the places from your saved reels that are close to the route, then open the trip in Google Maps with your picks as stops.</p>
-  <div class="auth"><span class="small" id="who">You're viewing a sample list. Sign in with Google to search and keep your own list.</span>
+  <div class="auth"><span class="small" id="who">Sign in with Google to start your own list of saved spots.</span>
     <span><button class="gbtn" id="signin"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
     <button class="btn2" id="signout" hidden>Sign out</button></span></div>
 
@@ -99,6 +99,7 @@ h2{font-size:20px;margin:0 0 6px}
     <div id="mineList"></div>
     <p class="small" id="mineEmpty" hidden>Your list is empty. Add your first spot below.</p>
     <button class="btn2" id="importBtn" hidden style="margin-top:8px">Copy the starter list into my places</button>
+    <button class="del" id="clearBtn" hidden style="margin-top:12px">Clear my list</button>
     <details id="addBox" style="margin-top:12px">
       <summary>+ Add a place</summary>
       <form id="addForm" style="margin-top:10px">
@@ -152,6 +153,7 @@ async function loadPlaces(){
     PLACES.forEach(p=>{if(p.lat!=null&&p.lng!=null)geo[p.q]=[p.lat,p.lng]});
     renderMine();return;
   }
+  PLACES=[];return;
   const d=await starter();
   PLACES=[...d.food.map(p=>({name:p.name,type:p.type,what:p.what,halal:p.halal,q:p.address,kind:"food"})),...d.trips.map(p=>({name:p.name,type:"Trip",what:p.what,best:p.best,q:p.search,kind:"trip"}))];
   return d;
@@ -282,12 +284,12 @@ function updateBar(){
 function setUser(u){
   user=u||null;PLACES=[];found=[];$("results").hidden=true;
   $("signin").hidden=!!user;$("signout").hidden=!user;$("mineCard").hidden=!user;
-  $("who").textContent=user?"Signed in as "+(user.email||"you")+". You're using your own list.":"You're viewing a sample list. Sign in with Google to search and keep your own list.";
+  $("who").textContent=user?"Signed in as "+(user.email||"you")+". You're using your own list.":"Sign in with Google to start your own list of saved spots.";
   loadPlaces().catch(e=>{$("status").className="status err";$("status").textContent=e.message});
 }
 function renderMine(){
   $("mineCount").textContent=MINE.length?"("+MINE.length+")":"";
-  $("mineEmpty").hidden=MINE.length>0;$("importBtn").hidden=MINE.length>0;
+  $("mineEmpty").hidden=MINE.length>0;$("importBtn").hidden=true;$("clearBtn").hidden=!MINE.length;
   $("mineList").innerHTML=MINE.map(p=>`<div class="mine"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':""}<span class="tag">${esc(p.kind==="trip"?"Trip":(p.type||"Restaurant"))}</span><br><span class="small">${esc(p.address||"")}</span></span><button class="del" data-id="${esc(p.id)}">Delete</button></div>`).join("");
 }
 $("mineList").addEventListener("click",async e=>{
@@ -331,6 +333,14 @@ $("findAddr").addEventListener("click",async()=>{
     out.onclick=e=>{const k=e.target.closest(".pick");if(!k)return;const p=ps[+k.dataset.i];$("fAddr").value=p.formattedAddress||"";if(p.displayName&&p.displayName.text)$("fName").value=p.displayName.text;out.innerHTML=""};
   }catch(e){out.innerHTML='<p class="small err">'+esc(e.message)+'</p>'}
   b.disabled=false;b.textContent="Find address";
+});
+$("clearBtn").addEventListener("click",async()=>{
+  const b=$("clearBtn");
+  if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Tap again to delete all "+MINE.length+" places";setTimeout(()=>{b.dataset.armed="";b.textContent="Clear my list"},4000);return}
+  b.disabled=true;b.textContent="Clearing…";
+  const {error}=await sb.from("places").delete().eq("user_id",user.id);
+  b.disabled=false;b.dataset.armed="";b.textContent=error?"Couldn't clear: "+error.message:"Clear my list";
+  await loadPlaces();
 });
 $("importBtn").addEventListener("click",async()=>{
   const b=$("importBtn");b.disabled=true;b.textContent="Copying…";
