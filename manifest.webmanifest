@@ -1,0 +1,21 @@
+{
+  "name": "Route Stops",
+  "short_name": "Route Stops",
+  "description": "Save places from reels and find them along your drive.",
+  "id": "/route-stops/",
+  "start_url": "/route-stops/",
+  "scope": "/route-stops/",
+  "display": "standalone",
+  "background_color": "#14171a",
+  "theme_color": "#0b6e4f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/route-stops/",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Route Stops</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b6e4f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: practical road-trip helper, friendly and quick
@@ -96,6 +100,7 @@ h2{font-size:20px;margin:0 0 6px}
 
   <div class="card" id="mineCard" hidden>
     <h2>My places <span class="small" id="mineCount"></span></h2>
+    <p class="small" id="installTip">Tip: install this app (Chrome menu ⋮ → <b>Add to Home screen</b> or <b>Install app</b>). Then on any reel tap <b>Share → Route Stops</b>.</p>
     <div id="mineList"></div>
     <p class="small" id="mineEmpty" hidden>Your list is empty. Add your first spot below.</p>
     <button class="btn2" id="importBtn" hidden style="margin-top:8px">Copy the starter list into my places</button>
@@ -282,11 +287,24 @@ function updateBar(){
   a.setAttribute("aria-disabled","false");
 }
 // ---- Sign-in and my places ----
+// ---- Shared from another app (Share → Route Stops) ----
+const qs=new URLSearchParams(location.search);
+let shared=[qs.get("url"),qs.get("text"),qs.get("title")].filter(Boolean).join(" ");
+const sharedLink=(shared.match(/https?:\/\/\S+/)||[])[0]||"";
+if(shared)history.replaceState(null,"",location.pathname);
+function handleShare(){
+  if(!sharedLink)return;
+  if(!user){$("who").textContent="Sign in with Google to save the reel you shared.";return}
+  $("addBox").open=true;$("fReel").value=sharedLink;$("addBox").scrollIntoView({behavior:"smooth",block:"start"});
+  $("readReel").click();shared="";
+}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(window.matchMedia&&matchMedia("(display-mode: standalone)").matches){const t=document.getElementById("installTip");if(t)t.textContent="Tip: on any reel tap Share → Route Stops to save it here."}
 function setUser(u){
   user=u||null;PLACES=[];found=[];$("results").hidden=true;
   $("signin").hidden=!!user;$("signout").hidden=!user;$("mineCard").hidden=!user;
   $("who").textContent=user?"Signed in as "+(user.email||"you")+". You're using your own list.":"Sign in with Google to start your own list of saved spots.";
-  loadPlaces().catch(e=>{$("status").className="status err";$("status").textContent=e.message});
+  loadPlaces().then(()=>{if(shared)handleShare()}).catch(e=>{$("status").className="status err";$("status").textContent=e.message});
 }
 function renderMine(){
   $("mineCount").textContent=MINE.length?"("+MINE.length+")":"";
