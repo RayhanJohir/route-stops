@@ -126,7 +126,8 @@ h2{font-size:20px;margin:0 0 6px}
           <div class="trip" hidden><label for="fBest">Best time to go</label><input id="fBest" type="text" placeholder="e.g. Sep – Oct, Year-round"></div>
         </div>
         <div style="margin-top:12px"><label for="fNotes">Notes (optional)</label><input id="fNotes" type="text" placeholder="What to order, prices…"></div>
-        <button class="go" type="submit">Save place</button>
+        <button class="go" type="submit" id="saveBtn">Save place</button>
+        <button class="btn2" type="button" id="cancelEdit" hidden style="width:100%;margin-top:8px">Cancel editing</button>
         <p class="status" id="addStatus"></p>
       </form>
     </details>
@@ -309,9 +310,23 @@ function setUser(u){
 function renderMine(){
   $("mineCount").textContent=MINE.length?"("+MINE.length+")":"";
   $("mineEmpty").hidden=MINE.length>0;$("importBtn").hidden=true;$("clearBtn").hidden=!MINE.length;
-  $("mineList").innerHTML=MINE.map(p=>`<div class="mine"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':""}<span class="tag">${esc(p.kind==="trip"?"Trip":(p.type||"Restaurant"))}</span><br><span class="small">${esc(p.address||"")}</span></span><button class="del" data-id="${esc(p.id)}">Delete</button></div>`).join("");
+  $("mineList").innerHTML=MINE.map(p=>`<div class="mine"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':""}<span class="tag">${esc(p.kind==="trip"?"Trip":(p.type||"Restaurant"))}</span><br><span class="small">${esc(p.address||"")}</span></span><span style="display:flex;gap:6px;flex:none"><button class="btn2 edit" data-id="${esc(p.id)}" style="padding:8px 12px">Edit</button><button class="del" data-id="${esc(p.id)}">Delete</button></span></div>`).join("");
 }
+let editingId=null,dupOk=false;
+function resetForm(){$("addForm").reset();editingId=null;dupOk=false;$("saveBtn").textContent="Save place";$("cancelEdit").hidden=true;$("capBox").hidden=true;$("addrPicks").innerHTML="";$("fKind").dispatchEvent(new Event("change"))}
+function startEdit(p){
+  resetForm();editingId=p.id;
+  $("fKind").value=p.kind||"food";$("fKind").dispatchEvent(new Event("change"));
+  $("fName").value=p.name||"";$("fAddr").value=p.address||"";$("fWhat").value=p.what||"";$("fReel").value=p.reel_url||"";$("fNotes").value=p.notes||"";
+  if(p.kind==="trip")$("fBest").value=p.best_time||"";else{if(p.type){if(![...$("fType").options].some(o=>o.value===p.type))$("fType").add(new Option(p.type,p.type));$("fType").value=p.type}$("fHalal").value=p.halal||"Not stated"}
+  $("saveBtn").textContent="Save changes";$("cancelEdit").hidden=false;$("addStatus").textContent="Editing "+p.name+".";
+  $("addBox").open=true;$("addBox").scrollIntoView({behavior:"smooth",block:"start"});
+}
+["fName","fAddr","fReel"].forEach(id=>$(id).addEventListener("input",()=>{dupOk=false}));
+$("cancelEdit").addEventListener("click",()=>{resetForm();$("addStatus").textContent=""});
+const norm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 $("mineList").addEventListener("click",async e=>{
+  const ed=e.target.closest(".edit");if(ed){const p=MINE.find(x=>x.id===ed.dataset.id);if(p)startEdit(p);return}
   const b=e.target.closest(".del");if(!b)return;
   if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Tap again to delete";setTimeout(()=>{b.dataset.armed="";b.textContent="Delete"},3000);return}
   b.disabled=true;const {error}=await sb.from("places").delete().eq("id",b.dataset.id);
@@ -324,9 +339,16 @@ $("addForm").addEventListener("submit",async e=>{
   const kind=$("fKind").value,row={kind,name:$("fName").value.trim(),address:$("fAddr").value.trim(),what:$("fWhat").value.trim()||null,reel_url:$("fReel").value.trim()||null,notes:$("fNotes").value.trim()||null};
   if(kind==="trip"){row.type="Trip";row.best_time=$("fBest").value.trim()||"Year-round";row.halal=null}else{row.type=$("fType").value;row.halal=$("fHalal").value}
   if(!row.name||!row.address){st.textContent="Name and address are needed.";return}
-  st.textContent="Saving…";const {error}=await sb.from("places").insert(row);
+  if(!editingId&&!dupOk){
+    const reelId=u=>(String(u||"").match(/\/(?:reel|reels|p)\/([\w-]+)/)||[])[1]||"";
+    const same=MINE.find(p=>(norm(p.name)===norm(row.name)&&(norm(p.address).slice(0,12)===norm(row.address).slice(0,12)||!p.address))||(row.reel_url&&reelId(p.reel_url)&&reelId(p.reel_url)===reelId(row.reel_url)));
+    if(same){dupOk=true;st.className="status err";st.textContent="You already saved "+same.name+(same.address?" ("+same.address+")":"")+". Tap Save place again to add it anyway.";return}
+  }
+  st.textContent="Saving…";
+  if(editingId){row.lat=null;row.lng=null}
+  const {error}=editingId?await sb.from("places").update(row).eq("id",editingId):await sb.from("places").insert(row);
   if(error){st.className="status err";st.textContent="Couldn't save: "+error.message;return}
-  $("addForm").reset();$("capBox").hidden=true;$("addrPicks").innerHTML="";$("fKind").dispatchEvent(new Event("change"));st.textContent="Saved "+row.name+".";await loadPlaces();
+  const was=editingId;resetForm();st.className="status";st.textContent=(was?"Updated ":"Saved ")+row.name+".";await loadPlaces();
 });
 $("readReel").addEventListener("click",async()=>{
   const b=$("readReel"),box=$("capBox"),url=$("fReel").value.trim();if(!url)return;
