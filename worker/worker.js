@@ -86,10 +86,11 @@ export default {
       const m = String(body.url || "").match(/instagram\.com\/(?:[\w.]+\/)?(?:reel|reels|p)\/([\w-]+)/);
       if (!m) return reply({ error: "That doesn't look like an Instagram reel link" }, 400, origin);
       const page = "https://www.instagram.com/p/" + m[1] + "/";
-      let html = "";
+      let html = "", pageStatus = 0;
       for (const ua of ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
                         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36"]) {
         const r = await fetch(page, { headers: { "User-Agent": ua, "Accept-Language": "en-US,en;q=0.9" }, redirect: "follow" });
+        pageStatus = r.status;
         html = await r.text();
         if (/og:description/.test(html)) break;
       }
@@ -109,7 +110,27 @@ export default {
         const creator = (block.match(/class="CaptionUsername"[^>]*>([^<]+)</) || [])[1] || "";
         const text = block.replace(/<a[^>]*class="CaptionUsername"[^>]*>[^<]*<\/a>/, "").replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, "").trim();
         if (text) return reply({ caption: text, creator: creator.trim(), title: "", url: "https://www.instagram.com/reel/" + m[1] + "/", via: "embed" }, 200, origin);
-        return reply({ error: "Instagram didn't share this reel's caption", blocked: true }, 200, origin);
+        // Backup 2: Instagram's public post query (what the website itself uses).
+        let gq = 0;
+        try {
+          const qr = await fetch("https://www.instagram.com/graphql/query", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+              "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
+              "X-IG-App-ID": "936619743392459",
+              "X-FB-Friendly-Name": "PolarisPostActionLoadPostQueryQuery",
+              "Referer": page,
+            },
+            body: "variables=" + encodeURIComponent(JSON.stringify({ shortcode: m[1], fetch_tagged_user_count: null, hoisted_comment_id: null, hoisted_reply_id: null })) + "&doc_id=8845758582119845",
+          });
+          gq = qr.status;
+          const qj = await qr.json().catch(() => null);
+          const media = qj && qj.data && (qj.data.xdt_shortcode_media || qj.data.shortcode_media);
+          const capText = media && media.edge_media_to_caption && media.edge_media_to_caption.edges && media.edge_media_to_caption.edges[0] && media.edge_media_to_caption.edges[0].node.text;
+          if (capText) return reply({ caption: capText, creator: (media.owner && media.owner.username) || "", title: "", url: "https://www.instagram.com/reel/" + m[1] + "/", via: "graphql" }, 200, origin);
+        } catch (e) {}
+        return reply({ error: "Instagram didn't share this reel's caption", blocked: true, debug: { page: pageStatus, embed: er.status, graphql: gq } }, 200, origin);
       }
       // og:description looks like: 123 likes, 4 comments - creator on Date: "caption..."
       const cap = desc.match(/:\s*"([\s\S]*)"\s*\.?\s*$/);
