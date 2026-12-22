@@ -312,8 +312,35 @@ function renderMine(){
   $("mineEmpty").hidden=MINE.length>0;$("importBtn").hidden=true;$("clearBtn").hidden=!MINE.length;
   $("mineList").innerHTML=MINE.map(p=>`<div class="mine"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':""}<span class="tag">${esc(p.kind==="trip"?"Trip":(p.type||"Restaurant"))}</span><br><span class="small">${esc(p.address||"")}</span></span><span style="display:flex;gap:6px;flex:none"><button class="btn2 edit" data-id="${esc(p.id)}" style="padding:8px 12px">Edit</button><button class="del" data-id="${esc(p.id)}">Delete</button></span></div>`).join("");
 }
-let editingId=null,dupOk=false,lastCaption="";
-function resetForm(){$("addForm").reset();editingId=null;dupOk=false;$("saveBtn").textContent="Save place";$("cancelEdit").hidden=true;$("capBox").hidden=true;$("addrPicks").innerHTML="";$("fKind").dispatchEvent(new Event("change"))}
+let editingId=null,dupOk=false,lastCaption="",pinQuery="";
+// Guess the place from a caption: 📍 pin line first, then a street address, then a non-sponsor @handle.
+function guessPlace(cap,creator){
+  const out={name:"",address:"",query:""};
+  const lines=cap.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  const clean=t=>t.replace(/#[\w]+/g," ").replace(/@([\w.]+)/g,(m,u)=>u.replace(/[._]+/g," ")).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu," ").replace(/\s+/g," ").replace(/^[\s:\-–—|•]+|[\s:\-–—|•]+$/g,"").trim();
+  // 1) pin / location line (may be mid-line)
+  let pin="";
+  for(const l of lines){const m=l.match(/(?:📍|📌|🏠|🏪|\bLocation\s*[:\-]|\bAddress\s*[:\-]|\bWhere\s*[:\-])\s*(.+)/i);if(m){pin=m[1];break}}
+  if(pin){
+    pin=pin.split(/\s#|\s@[\w.]*official|\s@[\w.]*partner/i)[0];
+    const c=clean(pin);
+    out.query=c;
+    const addr=c.match(/\d{1,6}[\w-]*\s+[\w .'-]+?\b(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Hwy|Highway|Tpke|Turnpike|Pkwy|Parkway|Ln|Lane|Dr|Drive|Pl|Place|Ct|Court|Way|Sq|Square)\b\.?(?:[^\n]*)?/i);
+    if(addr){out.address=addr[0].trim();out.name=clean(c.slice(0,addr.index)).replace(/[,–—-]\s*$/,"").trim()}
+    else out.name=c.split(/\s*[,|–—]\s*/)[0].trim();
+  }
+  // 2) street address anywhere
+  if(!out.address){const a=cap.match(/\d{1,6}[\w-]*\s+(?:[NSEW]\.?\s+)?[\w.'-]+(?:\s+[\w.'-]+){0,3}\s+(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Hwy|Highway|Tpke|Turnpike|Pkwy|Parkway|Ln|Lane|Dr|Drive|Pl|Place|Ct|Court|Way)\b\.?(?:,\s*[A-Za-z .]+){0,2}(?:,?\s*[A-Z]{2}\b)?(?:\s*\d{5})?/);if(a)out.address=a[0].trim()}
+  // 3) @handle that isn't the creator or a sponsor
+  if(!out.name){
+    const sponsorish=u=>/official|brand|partner|sponsor|^celsius|drink|energy/i.test(u);
+    const tags=[...cap.matchAll(/@([\w.]+)/g)].map(m=>({u:m[1],i:m.index})).filter(t=>t.u.toLowerCase()!==creator.toLowerCase()&&!sponsorish(t.u)&&!/#(?:ad|sponsored|\w*partner)\b/i.test(cap.slice(t.i,t.i+60)));
+    if(tags.length)out.name=tags[0].u.replace(/[._]+/g," ").trim().replace(/\b\w/g,c=>c.toUpperCase());
+  }
+  if(!out.query)out.query=out.name;
+  return out;
+}
+function resetForm(){pinQuery="";lastCaption="";$("addForm").reset();editingId=null;dupOk=false;$("saveBtn").textContent="Save place";$("cancelEdit").hidden=true;$("capBox").hidden=true;$("addrPicks").innerHTML="";$("fKind").dispatchEvent(new Event("change"))}
 function startEdit(p){
   resetForm();editingId=p.id;
   $("fKind").value=p.kind||"food";$("fKind").dispatchEvent(new Event("change"));
@@ -323,6 +350,7 @@ function startEdit(p){
   $("addBox").open=true;$("addBox").scrollIntoView({behavior:"smooth",block:"start"});
 }
 ["fName","fAddr","fReel"].forEach(id=>$(id).addEventListener("input",()=>{dupOk=false}));
+$("fReel").addEventListener("input",()=>{pinQuery="";lastCaption=""});
 $("cancelEdit").addEventListener("click",()=>{resetForm();$("addStatus").textContent=""});
 const norm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 $("mineList").addEventListener("click",async e=>{
@@ -360,21 +388,25 @@ $("readReel").addEventListener("click",async()=>{
     else{lastCaption=j.caption||j.title||"";box.textContent=(j.creator?"@"+j.creator+": ":"")+lastCaption;if(j.url)$("fReel").value=j.url;
       if(!$("fNotes").value)$("fNotes").value=(j.caption||"").replace(/\s+/g," ").slice(0,200);
       if(/halal/i.test(j.caption||"")){$("fHalal").value="Yes"}
-      const tags=[...(j.caption||"").matchAll(/@([\w.]+)/g)].map(m=>m[1]).filter(t=>t.toLowerCase()!==(j.creator||"").toLowerCase());
-      if(tags.length&&!$("fName").value){$("fName").value=tags[0].replace(/[._]+/g," ").trim().replace(/\b\w/g,c=>c.toUpperCase());$("fName").focus()}}
+      const g=guessPlace(j.caption||"",j.creator||"");
+      if(g.name&&!$("fName").value)$("fName").value=g.name;
+      if(g.address&&!$("fAddr").value)$("fAddr").value=g.address;
+      pinQuery=g.query||"";
+      if($("fName").value&&!$("fAddr").value)$("findAddr").click();}
   }catch(e){box.textContent=e.message}
   b.disabled=false;b.textContent="Read reel";
 });
 $("findAddr").addEventListener("click",async()=>{
   const b=$("findAddr"),out=$("addrPicks");
   let q=$("fName").value.trim();
+  if(q&&pinQuery&&pinQuery.toLowerCase().startsWith(q.toLowerCase()))q=pinQuery;
   if(!q&&lastCaption){
     // No name yet: search with the caption's key words (drop hashtags, @s, emoji, links)
     q=lastCaption.replace(/https?:\/\/\S+|#[\w]+|@[\w.]+/g," ").replace(/[^\p{L}\p{N},.'&\- ]+/gu," ").replace(/\s+/g," ").trim().slice(0,140);
   }
   if(!q){out.innerHTML='<p class="small">Type the place\'s name first, then tap Find address.</p>';$("fName").focus();return}
   b.disabled=true;b.textContent="Searching…";out.innerHTML="";
-  try{const r=await api("/find",{q:q+(/\b(ny|nj|pa|ct)\b/i.test(q)?"":" near Long Island NY")});const j=await r.json();
+  try{const r=await api("/find",{q:q+(/\b(ny|nyc|nj|pa|ct|new york|brooklyn|queens|manhattan|bronx|staten island|long island)\b/i.test(q)?"":" near Long Island NY")});const j=await r.json();
     const ps=(j.places||[]);
     out.innerHTML=ps.length?'<p class="small" style="margin:8px 0 4px">Tap the right one:</p>'+ps.map((p,i)=>`<button type="button" class="btn2 pick" data-i="${i}" style="display:block;width:100%;text-align:left;margin-top:6px"><b>${esc(p.displayName&&p.displayName.text||"")}</b><br><span class="small">${esc(p.formattedAddress||"")}</span></button>`).join(""):'<p class="small">No match found. Type the address yourself.</p>';
     out.onclick=e=>{const k=e.target.closest(".pick");if(!k)return;const p=ps[+k.dataset.i];$("fAddr").value=p.formattedAddress||"";if(p.displayName&&p.displayName.text)$("fName").value=p.displayName.text;out.innerHTML=""};
