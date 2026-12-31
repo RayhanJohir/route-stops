@@ -376,7 +376,9 @@ function guessPlace(cap,creator){
     else out.name=c.split(/\s*[,|–—]\s*/)[0].trim();
   }
   // 2) street address anywhere
-  if(!out.address){const a=cap.match(/\d{1,6}[\w-]*\s+(?:[NSEW]\.?\s+)?[\w.'-]+(?:\s+[\w.'-]+){0,3}\s+(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Hwy|Highway|Tpke|Turnpike|Pkwy|Parkway|Ln|Lane|Dr|Drive|Pl|Place|Ct|Court|Way)\b\.?(?:,\s*[A-Za-z .]+){0,2}(?:,?\s*[A-Z]{2}\b)?(?:\s*\d{5})?/);if(a)out.address=a[0].trim()}
+  if(!out.address){const a=cap.match(/\d{1,6}[\w-]*\s+(?:[NSEW]\.?\s+)?[\w.'-]+(?:\s+[\w.'-]+){0,3}\s+(?:St|Street|Ave|Avenue|Rd|Road|Blvd|Boulevard|Hwy|Highway|Tpke|Turnpike|Pkwy|Parkway|Ln|Lane|Dr|Drive|Pl|Place|Ct|Court|Way)\b\.?(?:,\s*[A-Za-z .]+){0,2}(?:,?\s*[A-Z]{2}\b)?(?:\s*\d{5})?/);if(a){out.address=a[0].trim();
+    // the name often sits right before the address: "Gao Xiao Pa: 41-39 Kissena Blvd…"
+    if(!out.name){const pre=clean(cap.slice(0,a.index).split(/[.!?\n]|\s[–—|]\s/).filter(x=>x.trim()).pop()||"").replace(/[:,\-–—]\s*$/,"").trim();const w=pre.split(" ").length;if(pre&&w<=6&&/^[A-Z0-9]/.test(pre))out.name=pre}}}
   // 3) @handle that isn't the creator or a sponsor
   if(!out.name){
     const sponsorish=u=>/official|brand|partner|sponsor|^celsius|drink|energy/i.test(u);
@@ -534,19 +536,31 @@ function looksSame(g,p){
   const ta=norm(g.name).split(" ").filter(w=>w.length>=4&&!STOP.has(w));const tb=new Set(norm(dn).split(" "));
   return ta.some(w=>tb.has(w));
 }
+// No 📍 or address: build a search from the caption's words, hashtags and the account name.
+const GENERIC_TAG=/^(food|foodie|foodies|eats?|fyp|foryou|foryoupage|fypage|explore|explorepage|viral|viraleats|halal|halalfood|halaleats|nyc|newyork|nycfood|nycfoodie|queens|brooklyn|longisland|reels?|trending|yum|delicious|restaurant|dinner|lunch|brunch|travel|nowopen|grandopening|thingstodo|wheretoeat|lifestyle|foodlover|foodblogger|instafood|asianfood|streetfood|foodievibes)$/i;
+function captionQuery(it){
+  const cap=it.cap||"";
+  const tags=[...cap.matchAll(/#(\w+)/g)].map(m=>m[1]).filter(t=>/[a-z][A-Z]/.test(t)&&!GENERIC_TAG.test(t)).slice(0,2).map(t=>t.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g,"$1 $2"));
+  const text=cap.replace(/https?:\/\/\S+|#\w+/g," ").replace(/@([\w.]+)/g,(m,u)=>u.replace(/[._]+/g," ")).replace(/[^\p{L}\p{N},.'&\- ]+/gu," ").replace(/\s+/g," ").trim().slice(0,90);
+  const o=(it.owner||"").replace(/[\d_.]+/g," ").trim();
+  const ownerOk=o&&/halal|grill|kitchen|cafe|sushi|bbq|pizza|munch|bake|restaurant|house|diner|burger|chicken|taco|ramen|deli|bistro|eatery|shack|seafood|buffet/i.test(it.owner)&&!/eats|foodie|blog|travel/i.test(it.owner);
+  const q=[ownerOk?o:"",...tags,text,locHint(cap)].filter(Boolean).join(" ").replace(/\s+/g," ").trim();
+  return q.replace(/[^\p{L}]/gu,"").length>=6?q.slice(0,200):"";
+}
 async function impRun(){
   const b=$("impStart"),st=$("impStatus");b.disabled=true;st.className="status";
   const q=impQueue().filter(it=>it.status==="todo");let done=0,stop="";
   for(let i=0;i<q.length&&!stop;i+=3){
     await Promise.all(q.slice(i,i+3).map(async it=>{
       const g=guessPlace(it.cap,it.owner||"");
-      let query=g.address?(g.name?g.name+" ":"")+g.address:g.query||g.name;
+      let query=g.address?(g.name?g.name+" ":"")+g.address:g.query||g.name,fromCap=false;
+      if(!query||it.q1){query=captionQuery(it);fromCap=true;it.capTried=true}
       if(!query){it.status="none";return}
       if(!g.address&&!/\b[A-Z]{2}\b|\d{5}/.test(query)){const h=locHint(it.cap);if(h)query+=" "+h}
       try{const r=await api("/find",{q:query.slice(0,200)});const j=await r.json();const p=(j.places||[])[0];
-        if(!p||!p.location){it.status="none";return}
-        const sure=looksSame(g,p);
-        it.cand={name:(p.displayName&&p.displayName.text)||g.name,address:p.formattedAddress||"",lat:p.location.latitude,lng:p.location.longitude,sure};
+        if(!p||!p.location){it.status="none";if(!fromCap)it.q1=true;return}
+        const sure=!fromCap&&looksSame(g,p);
+        it.cand={name:(p.displayName&&p.displayName.text)||g.name,address:p.formattedAddress||"",lat:p.location.latitude,lng:p.location.longitude,sure,fromCap};
         it.status="found";it.pick=sure;
       }catch(e){if(e.status===429)stop=e.message;else{it.status="none";it.err=e.message}}
     }).map(p=>p.finally(()=>{done++})));
@@ -561,12 +575,13 @@ function renderImpReview(){
   const seen=new Set(MINE.map(p=>norm(p.name)+"|"+norm(p.address).slice(0,12)));
   found.forEach(it=>{const k=norm(it.cand.name)+"|"+norm(it.cand.address).slice(0,12);it.dup=seen.has(k);if(it.dup)it.pick=false;seen.add(k)});
   const kindOf=it=>IMP.cols[it.col].kind;
-  const row=(it,idx)=>`<label class="stop"><input type="checkbox" data-k="${idx}"${it.pick?" checked":""}><span><span class="n">${esc(it.cand.name)}</span><span class="tag">${kindOf(it)==="trip"?"Trip":"Food"}</span>${!it.cand.sure?'<span class="tag s">Check this one</span>':""}${it.dup?'<span class="tag s">Already in your list</span>':""}<br><span class="small">${esc(it.cand.address)} · from ${esc(it.col)}${it.owner?" · @"+esc(it.owner):""} · <a href="${esc(it.url)}" target="_blank" rel="noopener">reel ↗</a></span></span></label>`;
+  const row=(it,idx)=>`<label class="stop"><input type="checkbox" data-k="${idx}"${it.pick?" checked":""}><span><span class="n">${esc(it.cand.name)}</span><span class="tag">${kindOf(it)==="trip"?"Trip":"Food"}</span>${!it.cand.sure?'<span class="tag s">'+(it.cand.fromCap?"Guessed from caption":"Check this one")+'</span>':""}${it.dup?'<span class="tag s">Already in your list</span>':""}<br><span class="small">${esc(it.cand.address)} · from ${esc(it.col)}${it.owner?" · @"+esc(it.owner):""} · <a href="${esc(it.url)}" target="_blank" rel="noopener">reel ↗</a></span></span></label>`;
   const picked=found.filter(it=>it.pick).length;
   $("impReview").innerHTML=(found.length?`<h2 style="margin-top:18px">Found ${found.length} place${found.length===1?"":"s"}</h2><p class="small" style="margin-top:0">Ticked ones look right. "Check this one" means the match might be wrong, so open the reel if you're not sure.</p><div id="impFound">${found.map(row).join("")}</div><button class="go" id="impAdd"${picked?"":" disabled"}>Add ${picked} place${picked===1?"":"s"} to my list</button>`:"")+
-    (none.length?`<h2 style="margin-top:18px">Needs a look (${none.length})</h2><p class="small" style="margin-top:0">The caption didn't name a place. Tap one to fill the Add a place form.</p>${none.map((it,i)=>`<div class="mine"><span class="small">${esc((it.cap||"(no caption)").replace(/\s+/g," ").slice(0,110))}…<br>${esc(it.col)} · <a href="${esc(it.url)}" target="_blank" rel="noopener">reel ↗</a></span><span style="display:flex;gap:6px;flex:none"><button class="btn2 impHand" data-n="${i}" style="padding:8px 12px">Add</button><button class="del impSkip" data-n="${i}">Skip</button></span></div>`).join("")}`:"");
+    (none.length?`<h2 style="margin-top:18px">Needs a look (${none.length})</h2>${none.some(it=>!it.capTried)?`<button class="btn2" id="impRetry" style="width:100%;margin:4px 0 8px">🔎 Search these using their captions (${none.filter(it=>!it.capTried).length} lookups)</button>`:""}<p class="small" style="margin-top:0">No place found from the caption. Tap Add to fill the Add a place form, then type the name you see in the video.</p>${none.map((it,i)=>`<div class="mine"><span class="small">${esc((it.cap||"(no caption)").replace(/\s+/g," ").slice(0,110))}…<br>${esc(it.col)} · <a href="${esc(it.url)}" target="_blank" rel="noopener">reel ↗</a></span><span style="display:flex;gap:6px;flex:none"><button class="btn2 impHand" data-n="${i}" style="padding:8px 12px">Add</button><button class="del impSkip" data-n="${i}">Skip</button></span></div>`).join("")}`:"");
   const f=$("impFound");if(f)f.onchange=e=>{const c=e.target.closest("input[data-k]");if(!c)return;found[+c.dataset.k].pick=c.checked;saveImp();const n=found.filter(x=>x.pick).length;$("impAdd").disabled=!n;$("impAdd").textContent="Add "+n+" place"+(n===1?"":"s")+" to my list"};
   const add=$("impAdd");if(add)add.onclick=()=>impAdd(found.filter(it=>it.pick));
+  const rt=$("impRetry");if(rt)rt.onclick=()=>{none.forEach(it=>{if(!it.capTried)it.status="todo"});saveImp();impRun()};
   $("impReview").querySelectorAll(".impSkip").forEach(x=>x.onclick=()=>{none[+x.dataset.n].status="skipped";saveImp();renderImpReview()});
   $("impReview").querySelectorAll(".impHand").forEach(x=>x.onclick=()=>{const it=none[+x.dataset.n];resetForm();
     $("fKind").value=IMP.cols[it.col].kind==="trip"?"trip":"food";$("fKind").dispatchEvent(new Event("change"));
