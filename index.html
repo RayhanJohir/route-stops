@@ -68,6 +68,7 @@ body.out .needauth{display:none!important}
 #v-drive{overflow:hidden}
 #map{position:absolute;inset:0;background:var(--surface2)}
 .leaflet-container{font:inherit}
+@media (prefers-color-scheme: dark){.leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.7)}}
 .search{position:absolute;top:12px;left:12px;right:12px;z-index:500;max-width:620px;margin:0 auto}
 .where{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px 6px 6px 14px;box-shadow:var(--shadow)}
 .where svg{flex:none;color:var(--mute)}
@@ -188,6 +189,7 @@ details>summary::-webkit-details-marker{display:none}
     <h1>Your saved reels, on your route</h1>
     <p class="small" style="font-size:15px;margin:6px 0 0">Save places from Instagram reels. Type where you're driving, and ReelStops shows the spots along the way, then opens the trip in Google Maps.</p>
     <button class="gbtn" id="signin2"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>Sign in with Google</button>
+    <button class="btn2" id="installBtn2" hidden style="margin:10px 0 0 8px">📲 Install app</button>
     <p class="small" style="margin:12px 0 0"><a href="privacy.html">Privacy policy</a></p>
   </div>
   <div class="sheet" id="results" hidden>
@@ -208,6 +210,7 @@ details>summary::-webkit-details-marker{display:none}
     <p class="small" id="who">Sign in with Google to start your own list of saved spots.</p>
     <div id="mineCard" hidden>
       <p class="small" id="installTip">Tip: install this app (Chrome menu ⋮ → <b>Add to Home screen</b>). Then on any reel tap <b>Share → ReelStops</b>.</p>
+      <button class="go" id="installBtn" hidden style="margin-top:12px">📲 Install ReelStops on this phone</button>
       <div class="toolbar"><input id="mineSearch" type="search" placeholder="Search your places" aria-label="Search your places"></div>
       <div id="mineList"></div>
       <p class="small" id="mineEmpty" hidden>No spots yet. Share a reel to ReelStops, tap ➕ Add, or import your saved reels 🍜</p>
@@ -774,9 +777,9 @@ function buzz(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
 // ---- Map (Leaflet + CARTO tiles) ----
 function initMap(){
   if(!window.L||map)return;
-  const dark=matchMedia("(prefers-color-scheme: dark)").matches;
   map=L.map("map",{zoomControl:false}).setView([40.78,-73.3],9);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/"+(dark?"dark_all":"rastertiles/voyager")+"/{z}/{x}/{y}{r}.png",{subdomains:"abcd",maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+  // OpenStreetMap tiles (no key needed). Dark mode darkens them with a CSS filter.
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   savedLayer=L.layerGroup().addTo(map);
 }
 const fitPad=()=>({paddingTopLeft:[28,150],paddingBottomRight:[28,($("results").hidden?24:$("results").offsetHeight+16)]});
@@ -816,6 +819,12 @@ function setSheet(st){sheetState=st;$("v-drive").classList.add("sheeton");$("v-d
   hd.addEventListener("pointerup",end);hd.addEventListener("pointercancel",end);
   addEventListener("resize",()=>{if(!sh.hidden)setSheet(sheetState)});
 })();
+
+// ---- Install as an app ----
+let installEvt=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;$("installBtn").hidden=false;$("installBtn2").hidden=false});
+addEventListener("appinstalled",()=>{installEvt=null;$("installBtn").hidden=true;$("installBtn2").hidden=true;toast("ReelStops installed ✓")});
+["installBtn","installBtn2"].forEach(id=>$(id).addEventListener("click",async()=>{if(!installEvt)return;installEvt.prompt();await installEvt.userChoice.catch(()=>{});installEvt=null;$("installBtn").hidden=true;$("installBtn2").hidden=true}));
 
 initMap();
 {const t=store.get("rs_tab");if(t&&t!=="drive"&&!shared)showTab(t)}
