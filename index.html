@@ -146,6 +146,17 @@ h2{font-size:20px;margin:0 0 6px}
         <p class="status" id="addStatus"></p>
       </form>
     </details>
+    <details id="impBox" style="margin-top:12px">
+      <summary>📥 Import saved reels from Instagram</summary>
+      <div style="margin-top:10px">
+        <p class="small" style="margin-top:0">In Instagram: <b>Accounts Center → Your information and permissions → Download your information</b>, pick <b>Saved</b>, format <b>JSON</b>. When it's ready, choose the zip (or <b>saved_collections.json</b> and <b>saved_posts.json</b>) here. It's read on your phone. Only the places you pick are saved.</p>
+        <input id="impFile" type="file" multiple accept=".json,.zip,application/json,application/zip" style="font-size:15px;max-width:100%">
+        <p class="status" id="impStatus"></p>
+        <div id="impCols"></div>
+        <button class="go" id="impStart" hidden>Find places</button>
+        <div id="impReview"></div>
+      </div>
+    </details>
   </div>
 
   <p class="small" id="cacheInfo"></p>
@@ -448,6 +459,139 @@ $("findAddr").addEventListener("click",async()=>{
   }catch(e){out.innerHTML='<p class="small err">'+esc(e.message)+'</p>'}
   b.disabled=false;b.textContent="Find address";
 });
+// ---- Import saved reels from an Instagram "Download your information" file ----
+// Collections → pick Food / Trips / Skip → guess each reel's place from its caption →
+// look it up (1 place lookup per reel) → review list with checkboxes → save the ticked ones.
+// Progress is kept in this browser so a daily-limit pause can continue tomorrow.
+const impKey=()=>"rs_import_"+(user&&user.id||"");
+let IMP=null; // {items:[{id,url,cap,owner,col,status,cand,pick}], cols:{name:{n,kind}}, i}
+const saveImp=()=>store.set(impKey(),JSON.stringify(IMP));
+const igFix=s=>{s=String(s||"");if(!/[\u00c0-\u00ff]/.test(s)||/[^\u0000-\u00ff]/.test(s))return s;try{return new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(s,c=>c.charCodeAt(0)))}catch(e){return s}};
+const reelIdOf=u=>(String(u||"").match(/instagram\.com\/(?:[\w.]+\/)?(?:reel|reels|p|tv)\/([\w-]+)/)||[])[1]||"";
+function igPost(items){
+  let url="",cap="",owner="";
+  for(const x of items||[]){
+    if(x.label==="URL"&&/instagram\.com/.test(x.value||x.href||""))url=x.href||x.value;
+    else if(x.label==="Caption")cap=igFix(x.value);
+    else if(x.title==="Owner")for(const o of x.dict||[])for(const y of o.dict||[])if(y.label==="Username")owner=y.value||owner;
+  }
+  return url?{url,cap,owner,id:reelIdOf(url)}:null;
+}
+const guessKind=n=>/dish|recipe|meal prep|home ?made/i.test(n)?"skip":/restaurant|halal|eat|food|buffet|cafe|coffee|dessert|brunch|bbq|sushi|spot/i.test(n)?"food":/tour|trip|travel|visit|hike|park|weekend|getaway|places/i.test(n)?"trip":"skip";
+async function readIgFiles(files){
+  const texts=[];
+  for(const f of files){
+    if(/\.zip$/i.test(f.name)||f.type.includes("zip")){
+      const {default:JSZip}=await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
+      const z=await JSZip.loadAsync(f);
+      for(const n of Object.keys(z.files))if(/saved_(posts|collections)\.json$/.test(n))texts.push([n,await z.files[n].async("string")]);
+      if(!texts.length&&Object.keys(z.files).some(n=>/saved.*\.html$/.test(n)))throw new Error("This download is in HTML format. Request it again with Format: JSON.");
+    }else texts.push([f.name,await f.text()]);
+  }
+  const posts=new Map(),cols={};
+  for(const [n,t] of texts){
+    let d;try{d=JSON.parse(t)}catch(e){continue}
+    if(!Array.isArray(d))d=d.saved_saved_collections||d.saved_saved_media||[];
+    const isCols=/collections/.test(n)||d.some(e=>(e.label_values||[]).some(x=>x.label==="Type"));
+    for(const e of d){
+      const lv=e.label_values||[];
+      if(isCols){
+        const name=igFix((lv.find(x=>x.label==="Name")||{}).value||"").trim()||"Untitled";
+        for(const blk of lv)if(blk.dict)for(const it of blk.dict){const p=igPost(it.dict);if(!p)continue;
+          if(!posts.has(p.id))posts.set(p.id,{...p,col:name});else if(posts.get(p.id).col==="Not in any collection")posts.get(p.id).col=name;
+          (cols[name]=cols[name]||{n:0,kind:guessKind(name)}).n++}
+      }else{const p=igPost(lv);if(p&&!posts.has(p.id))posts.set(p.id,{...p,col:"Not in any collection"})}
+    }
+  }
+  const loose=[...posts.values()].filter(p=>p.col==="Not in any collection").length;
+  if(loose)cols["Not in any collection"]={n:loose,kind:"skip"};
+  if(!posts.size)throw new Error("Couldn't find saved reels in that file. Choose the Instagram zip, or saved_collections.json / saved_posts.json.");
+  return {items:[...posts.values()].map(p=>({...p,status:"todo"})),cols,i:0};
+}
+function renderImpCols(){
+  const names=Object.keys(IMP.cols).sort((a,b)=>(IMP.cols[a].kind==="skip")-(IMP.cols[b].kind==="skip")||IMP.cols[b].n-IMP.cols[a].n);
+  const colRow=n=>`<div class="mine"><span><span class="n">${esc(n)}</span> <span class="small">${IMP.cols[n].n} saved</span></span><select data-col="${esc(n)}" style="width:auto;min-width:108px">${["food","trip","skip"].map(k=>`<option value="${k}"${IMP.cols[n].kind===k?" selected":""}>${{food:"🍽️ Food",trip:"🌲 Trips",skip:"Skip"}[k]}</option>`).join("")}</select></div>`;
+  const on=names.filter(n=>IMP.cols[n].kind!=="skip"),off=names.filter(n=>IMP.cols[n].kind==="skip");
+  $("impCols").innerHTML='<p class="small" style="margin:10px 0 4px">For each collection, choose Food, Trips or Skip:</p>'+on.map(colRow).join("")+(off.length?`<details style="margin-top:6px"><summary class="small">Show ${off.length} other collection${off.length===1?"":"s"} (skipped)</summary>${off.map(colRow).join("")}</details>`:"");
+  $("impCols").onchange=e=>{const s=e.target.closest("select");if(s){IMP.cols[s.dataset.col].kind=s.value;saveImp();impCount()}};
+  impCount();
+}
+function impQueue(){const have=new Set(MINE.map(p=>reelIdOf(p.reel_url)).filter(Boolean));return IMP.items.filter(it=>IMP.cols[it.col]&&IMP.cols[it.col].kind!=="skip"&&!have.has(it.id))}
+function impCount(){const q=impQueue(),todo=q.filter(it=>it.status==="todo").length;$("impStart").hidden=!q.length;$("impStart").textContent=todo?(q.length>todo?"Continue: ":"Find places in ")+todo+" reel"+(todo===1?"":"s"):"Review found places";$("impStatus").textContent=todo?"Each reel uses 1 of your daily place lookups. Reels already in your list are skipped.":""}
+function locHint(cap){
+  const m=cap.match(/\b([A-Z][a-zA-Z.']+(?:\s[A-Z][a-zA-Z.']+){0,2}),\s*(NY|NJ|CT|PA|MA|VT|NH|ME|RI|DE|MD|VA|DC|FL)\b/);if(m)return m[1]+", "+m[2];
+  const w=cap.match(/\b(Long Island|Queens|Brooklyn|Bronx|Manhattan|Staten Island|Jersey City|Philadelphia|Kyoto|Tokyo|London|Dubai|Toronto)\b/i);if(w)return w[1];
+  if(/\bLI\b|\bNYC\b/.test(cap))return /\bLI\b/.test(cap)?"Long Island NY":"New York NY";
+  return "";
+}
+const squash=t=>norm(t).replace(/ /g,"");
+const STOP=new Set("the and restaurant restaurants grill kitchen house halal cafe food foods bar spot official".split(" "));
+function looksSame(g,p){
+  const dn=(p.displayName&&p.displayName.text)||"",fa=p.formattedAddress||"";
+  if(g.address){const num=(g.address.match(/^\d[\w-]*/)||[])[0];if(num&&fa.startsWith(num))return true}
+  if(!g.name)return false;
+  const a=squash(g.name),b=squash(dn);if(a.length>=4&&b.length>=4&&(a.includes(b)||b.includes(a)))return true;
+  const ta=norm(g.name).split(" ").filter(w=>w.length>=4&&!STOP.has(w));const tb=new Set(norm(dn).split(" "));
+  return ta.some(w=>tb.has(w));
+}
+async function impRun(){
+  const b=$("impStart"),st=$("impStatus");b.disabled=true;st.className="status";
+  const q=impQueue().filter(it=>it.status==="todo");let done=0,stop="";
+  for(let i=0;i<q.length&&!stop;i+=3){
+    await Promise.all(q.slice(i,i+3).map(async it=>{
+      const g=guessPlace(it.cap,it.owner||"");
+      let query=g.address?(g.name?g.name+" ":"")+g.address:g.query||g.name;
+      if(!query){it.status="none";return}
+      if(!g.address&&!/\b[A-Z]{2}\b|\d{5}/.test(query)){const h=locHint(it.cap);if(h)query+=" "+h}
+      try{const r=await api("/find",{q:query.slice(0,200)});const j=await r.json();const p=(j.places||[])[0];
+        if(!p||!p.location){it.status="none";return}
+        const sure=looksSame(g,p);
+        it.cand={name:(p.displayName&&p.displayName.text)||g.name,address:p.formattedAddress||"",lat:p.location.latitude,lng:p.location.longitude,sure};
+        it.status="found";it.pick=sure;
+      }catch(e){if(e.status===429)stop=e.message;else{it.status="none";it.err=e.message}}
+    }).map(p=>p.finally(()=>{done++})));
+    saveImp();st.textContent="Looking up places… "+Math.min(done,q.length)+" of "+q.length;
+  }
+  saveImp();b.disabled=false;impCount();renderImpReview();
+  if(stop){st.className="status err";st.textContent="Paused: "+stop+" Your progress is saved. Come back and tap Continue."}
+  else st.textContent="Done looking up. Check the list below, untick anything wrong, then tap Add.";
+}
+function renderImpReview(){
+  const q=impQueue(),found=q.filter(it=>it.status==="found"),none=q.filter(it=>it.status==="none");
+  const seen=new Set(MINE.map(p=>norm(p.name)+"|"+norm(p.address).slice(0,12)));
+  found.forEach(it=>{const k=norm(it.cand.name)+"|"+norm(it.cand.address).slice(0,12);it.dup=seen.has(k);if(it.dup)it.pick=false;seen.add(k)});
+  const kindOf=it=>IMP.cols[it.col].kind;
+  const row=(it,idx)=>`<label class="stop"><input type="checkbox" data-k="${idx}"${it.pick?" checked":""}><span><span class="n">${esc(it.cand.name)}</span><span class="tag">${kindOf(it)==="trip"?"Trip":"Food"}</span>${!it.cand.sure?'<span class="tag s">Check this one</span>':""}${it.dup?'<span class="tag s">Already in your list</span>':""}<br><span class="small">${esc(it.cand.address)} · from ${esc(it.col)}${it.owner?" · @"+esc(it.owner):""} · <a href="${esc(it.url)}" target="_blank" rel="noopener">reel ↗</a></span></span></label>`;
+  const picked=found.filter(it=>it.pick).length;
+  $("impReview").innerHTML=(found.length?`<h2 style="margin-top:18px">Found ${found.length} place${found.length===1?"":"s"}</h2><p class="small" style="margin-top:0">Ticked ones look right. "Check this one" means the match might be wrong, so open the reel if you're not sure.</p><div id="impFound">${found.map(row).join("")}</div><button class="go" id="impAdd"${picked?"":" disabled"}>Add ${picked} place${picked===1?"":"s"} to my list</button>`:"")+
+    (none.length?`<h2 style="margin-top:18px">Needs a look (${none.length})</h2><p class="small" style="margin-top:0">The caption didn't name a place. Tap one to fill the Add a place form.</p>${none.map((it,i)=>`<div class="mine"><span class="small">${esc((it.cap||"(no caption)").replace(/\s+/g," ").slice(0,110))}…<br>${esc(it.col)} · <a href="${esc(it.url)}" target="_blank" rel="noopener">reel ↗</a></span><span style="display:flex;gap:6px;flex:none"><button class="btn2 impHand" data-n="${i}" style="padding:8px 12px">Add</button><button class="del impSkip" data-n="${i}">Skip</button></span></div>`).join("")}`:"");
+  const f=$("impFound");if(f)f.onchange=e=>{const c=e.target.closest("input[data-k]");if(!c)return;found[+c.dataset.k].pick=c.checked;saveImp();const n=found.filter(x=>x.pick).length;$("impAdd").disabled=!n;$("impAdd").textContent="Add "+n+" place"+(n===1?"":"s")+" to my list"};
+  const add=$("impAdd");if(add)add.onclick=()=>impAdd(found.filter(it=>it.pick));
+  $("impReview").querySelectorAll(".impSkip").forEach(x=>x.onclick=()=>{none[+x.dataset.n].status="skipped";saveImp();renderImpReview()});
+  $("impReview").querySelectorAll(".impHand").forEach(x=>x.onclick=()=>{const it=none[+x.dataset.n];resetForm();
+    $("fKind").value=IMP.cols[it.col].kind==="trip"?"trip":"food";$("fKind").dispatchEvent(new Event("change"));
+    $("fReel").value=it.url;lastCaption=it.cap;$("capBox").hidden=false;$("capBox").textContent=(it.owner?"@"+it.owner+": ":"")+it.cap;
+    $("fNotes").value=it.cap.replace(/\s+/g," ").slice(0,200);if(/halal/i.test(it.cap))$("fHalal").value="Yes";
+    it.status="skipped";saveImp();$("addBox").open=true;$("addBox").scrollIntoView({behavior:"smooth",block:"start"});$("fName").focus()});
+}
+async function impAdd(list){
+  const b=$("impAdd"),st=$("impStatus");b.disabled=true;b.textContent="Adding…";
+  const rows=list.map(it=>{const kind=IMP.cols[it.col].kind==="trip"?"trip":"food",halalCol=/halal/i.test(it.col),r={kind,name:it.cand.name,address:it.cand.address,lat:it.cand.lat,lng:it.cand.lng,reel_url:"https://www.instagram.com/reel/"+it.id+"/",what:null,notes:it.cap.replace(/\s+/g," ").slice(0,200)||null};
+    if(kind==="trip"){r.type="Trip";r.best_time="Year-round";r.halal=null}else{r.type=halalCol?"Halal":/all you can eat|ayce|buffet/i.test(it.col)?"All You Can Eat":"Restaurant";r.halal=halalCol||/halal/i.test(it.cap)?"Yes":"Not stated"}
+    return r});
+  const {error}=await sb.from("places").insert(rows);
+  if(error){st.className="status err";st.textContent="Couldn't add: "+error.message;b.disabled=false;b.textContent="Try again";return}
+  list.forEach(it=>{it.status="added"});saveImp();
+  await loadPlaces();impCount();renderImpReview();st.className="status";st.textContent="Added "+rows.length+" place"+(rows.length===1?"":"s")+" to your list. 🎉";
+}
+$("impFile").addEventListener("change",async e=>{
+  const st=$("impStatus");st.className="status";st.textContent="Reading…";$("impReview").innerHTML="";
+  try{IMP=await readIgFiles([...e.target.files]);saveImp();st.textContent="Found "+IMP.items.length+" saved posts.";renderImpCols();impCount()}
+  catch(err){st.className="status err";st.textContent=err.message}
+});
+$("impStart").addEventListener("click",()=>{if(impQueue().some(it=>it.status==="todo"))impRun();else renderImpReview()});
+$("impBox").addEventListener("toggle",()=>{if(!$("impBox").open||IMP||!user)return;try{IMP=JSON.parse(store.get(impKey())||"null")}catch(e){IMP=null}if(IMP){renderImpCols();renderImpReview();$("impStatus").textContent=$("impStatus").textContent||"Picking up where you left off."}});
+
 $("clearBtn").addEventListener("click",async()=>{
   const b=$("clearBtn");
   if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Tap again to delete all "+MINE.length+" places";setTimeout(()=>{b.dataset.armed="";b.textContent="Clear my list"},4000);return}
