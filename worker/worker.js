@@ -1,5 +1,5 @@
-// Route Stops API — runs on Cloudflare Workers.
-// Keeps the Google key secret and only answers signed-in Route Stops users.
+// ReelStops API — runs on Cloudflare Workers.
+// Keeps the Google key secret and only answers signed-in ReelStops users.
 // Secret needed: GOOGLE_KEY (Settings → Variables and Secrets).
 // Usage limits: each person gets a daily allowance, and the whole app has a
 // monthly cap that keeps Google calls inside Google's free monthly amounts.
@@ -66,7 +66,7 @@ async function useAllowance(env, user, kind) {
     const all = await counter(env, "app").take(month, kind, MONTHLY[kind]);
     if (!all.ok) {
       await me.refund(day, kind);
-      return { error: "Route Stops has used this month's free " + LABEL[kind] + ". It resets on the 1st.", limit: "monthly" };
+      return { error: "ReelStops has used this month's free " + LABEL[kind] + ". It resets on the 1st.", limit: "monthly" };
     }
   }
   return null;

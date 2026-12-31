@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Route Stops</title>
+<title>ReelStops</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b6e4f">
 <link rel="icon" href="icon-192.png">
@@ -58,10 +58,26 @@ select,textarea{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:
 .mine:first-child{border-top:0}
 .del{background:transparent;color:#c0392b;border:1px solid var(--line);padding:8px 12px;flex:none}
 h2{font-size:20px;margin:0 0 6px}
+.brand{margin:0 0 8px;font-weight:800;font-size:15px;letter-spacing:.04em;color:light-dark(#0b6e4f,#45c08e)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;margin-top:6px;background:var(--bg)}
+.seg label{flex:1;margin:0;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:42px;border-radius:9px;font-weight:600;font-size:15px}
+.seg input:checked+span{background:var(--sign);color:#fff}
+.seg input:focus-visible+span{outline:3px solid var(--pin);outline-offset:1px}
+.switches{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-weight:600;font-size:15px;cursor:pointer;position:relative}
+.sw input{position:absolute;left:0;top:8px;z-index:1;opacity:0;width:46px;height:28px;margin:0;cursor:pointer}
+.sw .track{width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.sw .track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0004;transition:transform .15s}
+.sw input:checked+.track{background:var(--halal)}
+.sw input:checked+.track::after{transform:translateX(18px)}
+.sw input:focus-visible+.track{outline:3px solid var(--pin);outline-offset:2px}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <p class="brand">ReelStops</p>
   <h1>Saved spots on your way</h1>
   <p class="sub">Type where you're driving. You'll see the places from your saved reels that are close to the route, then open the trip in Google Maps with your picks as stops.</p>
   <div class="auth"><span class="small" id="who">Sign in with Google to start your own list of saved spots.</span>
@@ -75,18 +91,17 @@ h2{font-size:20px;margin:0 0 6px}
     </div>
     <div class="grid" style="margin-top:12px">
       <div><label for="detour">Max distance off the route (miles)</label><input id="detour" type="number" min="0.5" max="50" step="0.5" value="5"></div>
-      <div><label>Show</label>
-        <div class="chips">
-          <label class="chip"><input type="checkbox" class="ty" value="Halal" checked>Halal</label>
-          <label class="chip"><input type="checkbox" class="ty" value="Restaurant" checked>Restaurants</label>
-          <label class="chip"><input type="checkbox" class="ty" value="All You Can Eat" checked>All you can eat</label>
-          <label class="chip"><input type="checkbox" class="ty" value="Trip" checked>Trips</label>
+      <div><label id="showLbl">Show</label>
+        <div class="seg" role="radiogroup" aria-labelledby="showLbl">
+          <label><input type="radio" name="show" value="all" checked><span>All</span></label>
+          <label><input type="radio" name="show" value="food"><span>🍽️ Food</span></label>
+          <label><input type="radio" name="show" value="trip"><span>🌲 Trips</span></label>
         </div>
       </div>
     </div>
-    <div class="chips" style="margin-top:10px">
-      <label class="chip"><input type="checkbox" id="halalOnly">Only places that say they're halal</label>
-      <label class="chip"><input type="checkbox" id="seasonOnly" checked>Hide trips that are out of season</label>
+    <div class="switches">
+      <label class="sw" id="halalSw"><input type="checkbox" role="switch" id="halalOnly"><span class="track"></span>Halal only</label>
+      <label class="sw" id="seasonSw"><input type="checkbox" role="switch" id="seasonOnly" checked><span class="track"></span>Trips in season only</label>
     </div>
     <button class="go" id="go">Find stops</button>
     <p class="status" id="status"></p>
@@ -100,7 +115,7 @@ h2{font-size:20px;margin:0 0 6px}
 
   <div class="card" id="mineCard" hidden>
     <h2>My places <span class="small" id="mineCount"></span></h2>
-    <p class="small" id="installTip">Tip: install this app (Chrome menu ⋮ → <b>Add to Home screen</b> or <b>Install app</b>). Then on any reel tap <b>Share → Route Stops</b>.</p>
+    <p class="small" id="installTip">Tip: install this app (Chrome menu ⋮ → <b>Add to Home screen</b> or <b>Install app</b>). Then on any reel tap <b>Share → ReelStops</b>.</p>
     <div id="mineList"></div>
     <p class="small" id="mineEmpty" hidden>Your list is empty. Add your first spot below.</p>
     <button class="btn2" id="importBtn" hidden style="margin-top:8px">Copy the starter list into my places</button>
@@ -205,7 +220,13 @@ async function locate(q){
 }
 const isHere=v=>!v||/^(current|my) location$/i.test(v.trim());
 function here(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no(new Error("This browser can't share your location. Type a starting place instead."));navigator.geolocation.getCurrentPosition(p=>ok({latitude:p.coords.latitude,longitude:p.coords.longitude}),()=>no(new Error("Couldn't get your location. Allow location for this site, or type a starting place.")),{enableHighAccuracy:true,timeout:15000,maximumAge:60000})})}
+let lastRoute=null;
 async function route(from,to){
+  const key=from.toLowerCase()+"|"+to.toLowerCase();
+  if(lastRoute&&lastRoute.key===key&&Date.now()-lastRoute.at<15*60e3)return lastRoute.rt;
+  const rt=await fetchRoute(from,to);lastRoute={key,rt,at:Date.now()};return rt;
+}
+async function fetchRoute(from,to){
   const origin=isHere(from)?{location:{latLng:await here()}}:{address:from};
   const r=await api("/route",{origin,destination:{address:to}});
   const j=await r.json();if(!j.routes||!j.routes.length)throw new Error("Google found no driving route between those places.");
@@ -229,6 +250,20 @@ function cumulative(pts){const c=[0];for(let i=1;i<pts.length;i++){const a=pts[i
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let found=[],trip={};
 
+// ---- Filters (All / Food / Trips + switches), remembered in this browser ----
+const showing=()=>(document.querySelector('input[name=show]:checked')||{}).value||"all";
+function syncFilters(){
+  const show=showing();
+  $("halalSw").hidden=show==="trip";$("seasonSw").hidden=show==="food";
+  store.set("rs_filters",JSON.stringify({show,halal:$("halalOnly").checked,season:$("seasonOnly").checked}));
+}
+try{const f=JSON.parse(store.get("rs_filters")||"null");if(f){const r=document.querySelector('input[name=show][value="'+f.show+'"]');if(r)r.checked=true;$("halalOnly").checked=!!f.halal;$("seasonOnly").checked=f.season!==false}}catch(e){}
+syncFilters();
+document.querySelectorAll('input[name=show],#halalOnly,#seasonOnly').forEach(el=>el.addEventListener("change",()=>{
+  syncFilters();
+  if(!$("results").hidden&&!$("go").disabled&&$("to").value.trim())run();
+}));
+
 async function run(){
   const from=$("from").value.trim(),to=$("to").value.trim();
   const st=$("status");st.className="status";
@@ -241,11 +276,10 @@ async function run(){
     st.textContent="Getting the route…";
     const rt=await route(from,to);
     const pts=decode(rt.polyline.encodedPolyline),cum=cumulative(pts),total=cum[cum.length-1]||1;
-    const types=[...document.querySelectorAll(".ty:checked")].map(x=>x.value);
-    const bucket=p=>p.kind==="trip"?"Trip":(["Halal","All You Can Eat"].includes(p.type)?p.type:"Restaurant");
-    let pool=PLACES.filter(p=>types.includes(bucket(p)));
-    if($("halalOnly").checked)pool=pool.filter(p=>p.kind==="trip"||p.halal==="Yes"||p.halal==="Halal menu");
-    if($("seasonOnly").checked)pool=pool.filter(p=>p.kind!=="trip"||inSeason(p));
+    const show=showing();
+    let pool=PLACES.filter(p=>show==="all"||(show==="trip")===(p.kind==="trip"));
+    if(show!=="trip"&&$("halalOnly").checked)pool=pool.filter(p=>p.kind==="trip"||p.halal==="Yes"||p.halal==="Halal menu"||p.type==="Halal");
+    if(show!=="food"&&$("seasonOnly").checked)pool=pool.filter(p=>p.kind!=="trip"||inSeason(p));
     const todo=pool.filter(p=>!(p.q in geo));let done=0,limitNote="";
     for(let i=0;i<todo.length&&!limitNote;i+=5){
       await Promise.all(todo.slice(i,i+5).map(p=>locate(p.q).catch(e=>{if(e.status===429){limitNote=e.message;return}throw e}).finally(()=>{done++})));
@@ -289,7 +323,7 @@ function updateBar(){
   a.setAttribute("aria-disabled","false");
 }
 // ---- Sign-in and my places ----
-// ---- Shared from another app (Share → Route Stops) ----
+// ---- Shared from another app (Share → ReelStops) ----
 const qs=new URLSearchParams(location.search);
 let shared=[qs.get("url"),qs.get("text"),qs.get("title")].filter(Boolean).join(" ");
 const sharedLink=(shared.match(/https?:\/\/\S+/)||[])[0]||"";
@@ -301,7 +335,7 @@ function handleShare(){
   $("readReel").click();shared="";
 }
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-if(window.matchMedia&&matchMedia("(display-mode: standalone)").matches){const t=document.getElementById("installTip");if(t)t.textContent="Tip: on any reel tap Share → Route Stops to save it here."}
+if(window.matchMedia&&matchMedia("(display-mode: standalone)").matches){const t=document.getElementById("installTip");if(t)t.textContent="Tip: on any reel tap Share → ReelStops to save it here."}
 function setUser(u){
   user=u||null;PLACES=[];found=[];$("results").hidden=true;
   $("signin").hidden=!!user;$("signout").hidden=!user;$("mineCard").hidden=!user;

@@ -1,4 +1,4 @@
-// Route Stops service worker: lets the app install and opens fast.
+// ReelStops service worker: lets the app install and opens fast.
 // Network first, so updates show right away; falls back to cache offline.
 const CACHE = "route-stops-v1";
 self.addEventListener("install", e => { self.skipWaiting(); });

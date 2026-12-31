@@ -1,6 +1,6 @@
 {
-  "name": "Route Stops",
-  "short_name": "Route Stops",
+  "name": "ReelStops",
+  "short_name": "ReelStops",
   "description": "Save places from reels and find them along your drive.",
   "id": "/route-stops/",
   "start_url": "/route-stops/",

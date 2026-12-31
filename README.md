@@ -1,4 +1,4 @@
-# Route Stops
+# ReelStops
 
 Find saved Instagram spots along a driving route, then open the trip in Google Maps.
 
