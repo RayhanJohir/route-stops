@@ -44,7 +44,7 @@ button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 18p
 .stop:first-child{border-top:0}
 .stop input{width:22px;height:22px;margin-top:3px;flex:none}
 .stop .n{font-weight:700}
-.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px;background:light-dark(#eef2ee,#24302a);color:var(--sign)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin-left:6px;background:light-dark(#eef2ee,#24302a);color:light-dark(#0b6e4f,#7fd3ae)}
 .tag.h{background:var(--halal);color:#fff}.tag.s{background:var(--pin);color:#1a1d1f}
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px max(4vw,16px);display:flex;gap:12px;align-items:center;justify-content:center}
 .bar a{background:var(--sign);color:#fff;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px;min-height:44px}
@@ -300,7 +300,7 @@ function render(){
   $("results").hidden=false;
   const h=Math.floor(trip.hrs),m=Math.round((trip.hrs-h)*60);
   $("summary").textContent=`${trip.miles.toFixed(0)} miles, about ${h?h+" hr ":""}${m} min without stops · ${found.length} saved spot${found.length===1?"":"s"} along the way`;
-  $("list").innerHTML=found.length?found.map((p,i)=>`<label class="stop"><input type="checkbox" data-i="${i}"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':p.halal==="Halal menu"?'<span class="tag h">Halal menu</span>':""}${p.kind==="trip"?'<span class="tag s">'+esc(p.best)+'</span>':'<span class="tag">'+esc(p.type)+'</span>'}<br><span class="small">${esc(p.what)} · ${p.d<0.5?"right on the route":p.d.toFixed(1)+" mi off the route"} · ${Math.round(p.a*trip.miles)} mi into the drive</span></span></label>`).join(""):'<p class="small">No saved spots that close to this route. Try a bigger distance off the route.</p>';
+  $("list").innerHTML=found.length?found.map((p,i)=>`<label class="stop"><input type="checkbox" data-i="${i}"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':p.halal==="Halal menu"?'<span class="tag h">Halal menu</span>':""}${p.kind==="trip"?'<span class="tag s">'+esc(p.best)+'</span>':(p.type==="Halal"&&(p.halal==="Yes"||p.halal==="Halal menu")?"":'<span class="tag">'+esc(p.type)+'</span>')}<br><span class="small">${esc(p.what)} · ${p.d<0.5?"right on the route":p.d.toFixed(1)+" mi off the route"} · ${Math.round(p.a*trip.miles)} mi into the drive</span></span></label>`).join(""):'<p class="small">No saved spots that close to this route. Try a bigger distance off the route.</p>';
   drawStrip();updateBar();
 }
 function drawStrip(){
@@ -345,7 +345,7 @@ function setUser(u){
 function renderMine(){
   $("mineCount").textContent=MINE.length?"("+MINE.length+")":"";
   $("mineEmpty").hidden=MINE.length>0;$("importBtn").hidden=true;$("clearBtn").hidden=!MINE.length;
-  $("mineList").innerHTML=MINE.map(p=>`<div class="mine"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':""}<span class="tag">${esc(p.kind==="trip"?"Trip":(p.type||"Restaurant"))}</span><br><span class="small">${esc(p.address||"")}</span></span><span style="display:flex;gap:6px;flex:none"><button class="btn2 edit" data-id="${esc(p.id)}" style="padding:8px 12px">Edit</button><button class="del" data-id="${esc(p.id)}">Delete</button></span></div>`).join("");
+  $("mineList").innerHTML=MINE.map(p=>`<div class="mine"><span><span class="n">${esc(p.name)}</span>${p.halal==="Yes"?'<span class="tag h">Halal</span>':""}${p.kind!=="trip"&&p.type==="Halal"&&p.halal==="Yes"?"":`<span class="tag">${esc(p.kind==="trip"?"Trip":(p.type||"Restaurant"))}</span>`}<br><span class="small">${esc(p.address||"")}</span></span><span style="display:flex;gap:6px;flex:none"><button class="btn2 edit" data-id="${esc(p.id)}" style="padding:8px 12px">Edit</button><button class="del" data-id="${esc(p.id)}">Delete</button></span></div>`).join("");
 }
 let editingId=null,dupOk=false,lastCaption="",pinQuery="";
 // Guess the place from a caption: 📍 pin line first, then a street address, then a non-sponsor @handle.
