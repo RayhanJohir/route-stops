@@ -1,10 +1,76 @@
 // Route Stops API — runs on Cloudflare Workers.
 // Keeps the Google key secret and only answers signed-in Route Stops users.
 // Secret needed: GOOGLE_KEY (Settings → Variables and Secrets).
+// Usage limits: each person gets a daily allowance, and the whole app has a
+// monthly cap that keeps Google calls inside Google's free monthly amounts.
+
+import { DurableObject } from "cloudflare:workers";
 
 const SB_URL = "https://qscuvolatoqrosgmmgov.supabase.co";
 const SB_KEY = "sb_publishable_SbH1XfHSgWV7i_m-5fc5ZA_1CPuWI82";
 const ALLOWED_ORIGINS = ["https://rayhanjohir.github.io"];
+
+// What each server path counts as.
+const KIND = { "/route": "route", "/locate": "lookup", "/find": "lookup", "/reel": "reel" };
+// Per person, per day (resets at midnight New York time).
+const DAILY = { route: 25, lookup: 150, reel: 60 };
+const OWNER_EMAILS = ["rayhanjohir@gmail.com"];
+const OWNER_TIMES = 4; // the owner gets 4x the daily allowance for testing
+// Whole app, per month. Google's free amounts: 10,000 routes, 5,000 place
+// lookups (Text Search Pro). These stop a bit short of those.
+const MONTHLY = { route: 9500, lookup: 4500 };
+const LABEL = { route: "route checks", lookup: "place lookups", reel: "reel reads" };
+
+// One counter per person (and one for the whole app). Single-threaded, so
+// counts can't race.
+export class UsageCounter extends DurableObject {
+  async take(period, kind, limit) {
+    let st = await this.ctx.storage.get("state");
+    if (!st || st.period !== period) st = { period, counts: {} };
+    const used = st.counts[kind] || 0;
+    if (used >= limit) return { ok: false, used, limit };
+    st.counts[kind] = used + 1;
+    await this.ctx.storage.put("state", st);
+    return { ok: true, used: used + 1, limit };
+  }
+  async refund(period, kind) {
+    const st = await this.ctx.storage.get("state");
+    if (st && st.period === period && st.counts[kind] > 0) {
+      st.counts[kind]--;
+      await this.ctx.storage.put("state", st);
+    }
+  }
+  async read(period) {
+    const st = await this.ctx.storage.get("state");
+    return st && st.period === period ? st.counts : {};
+  }
+}
+
+const dayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const monthKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }).slice(0, 7);
+const counter = (env, name) => env.USAGE.get(env.USAGE.idFromName(name));
+const dailyLimit = (user, kind) =>
+  DAILY[kind] * (OWNER_EMAILS.includes((user.email || "").toLowerCase()) ? OWNER_TIMES : 1);
+
+// Returns null if allowed, or an error body if a limit is reached.
+async function useAllowance(env, user, kind) {
+  const day = dayKey(), me = counter(env, "user:" + user.id);
+  const limit = dailyLimit(user, kind);
+  const mine = await me.take(day, kind, limit);
+  if (!mine.ok) return {
+    error: "You've used today's " + limit + " " + LABEL[kind] + ". It resets at midnight (New York time).",
+    limit: "daily",
+  };
+  if (MONTHLY[kind]) {
+    const month = monthKey();
+    const all = await counter(env, "app").take(month, kind, MONTHLY[kind]);
+    if (!all.ok) {
+      await me.refund(day, kind);
+      return { error: "Route Stops has used this month's free " + LABEL[kind] + ". It resets on the 1st.", limit: "monthly" };
+    }
+  }
+  return null;
+}
 
 function cors(origin) {
   const ok = ALLOWED_ORIGINS.includes(origin);
@@ -48,6 +114,19 @@ export default {
     let body;
     try { body = await request.json(); } catch { return reply({ error: "Bad request" }, 400, origin); }
     const path = new URL(request.url).pathname;
+
+    // How much is left today (doesn't count against anything)
+    if (path === "/usage") {
+      const used = await counter(env, "user:" + user.id).read(dayKey());
+      const left = {};
+      for (const k in DAILY) left[k] = Math.max(0, dailyLimit(user, k) - (used[k] || 0));
+      return reply({ used, left }, 200, origin);
+    }
+
+    if (!KIND[path]) return reply({ error: "Unknown path" }, 404, origin);
+    if (!env.USAGE) return reply({ error: "Server is missing its usage counter" }, 500, origin);
+    const over = await useAllowance(env, user, KIND[path]);
+    if (over) return reply(over, 429, origin);
 
     // Driving route between two points
     if (path === "/route") {

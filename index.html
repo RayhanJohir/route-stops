@@ -194,7 +194,7 @@ async function api(path,body){
   const {data}=await sb.auth.getSession();const tok=data.session&&data.session.access_token;
   if(!tok)throw new Error("Please sign in with Google first (button at the top).");
   const r=await fetch(API+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tok},body:JSON.stringify(body)});
-  if(!r.ok){let m="";try{const j=await r.json();m=(j.error&&(j.error.message||j.error))||""}catch(e){}throw new Error((r.status===401?"Please sign in again. ":"Server error "+r.status+". ")+m)}
+  if(!r.ok){let m="";try{const j=await r.json();m=(j.error&&(j.error.message||j.error))||""}catch(e){}const err=new Error(r.status===429?m:(r.status===401?"Please sign in again. ":"Server error "+r.status+". ")+m);err.status=r.status;throw err}
   return r;
 }
 async function locate(q){
@@ -246,9 +246,9 @@ async function run(){
     let pool=PLACES.filter(p=>types.includes(bucket(p)));
     if($("halalOnly").checked)pool=pool.filter(p=>p.kind==="trip"||p.halal==="Yes"||p.halal==="Halal menu");
     if($("seasonOnly").checked)pool=pool.filter(p=>p.kind!=="trip"||inSeason(p));
-    const todo=pool.filter(p=>!(p.q in geo));let done=0;
-    for(let i=0;i<todo.length;i+=5){
-      await Promise.all(todo.slice(i,i+5).map(p=>locate(p.q).catch(e=>{throw e}).finally(()=>{done++})));
+    const todo=pool.filter(p=>!(p.q in geo));let done=0,limitNote="";
+    for(let i=0;i<todo.length&&!limitNote;i+=5){
+      await Promise.all(todo.slice(i,i+5).map(p=>locate(p.q).catch(e=>{if(e.status===429){limitNote=e.message;return}throw e}).finally(()=>{done++})));
       st.textContent="Finding your saved places on the map… "+done+" of "+todo.length;saveGeo();
     }
     saveGeo();
@@ -257,6 +257,7 @@ async function run(){
     found=pool.filter(p=>geo[p.q]).map(p=>{const [d,a]=nearRoute(geo[p.q],pts,cum,total);return {...p,d,a,ll:geo[p.q]}}).filter(p=>p.d<=max).sort((x,y)=>x.a-y.a);
     trip={from,to,miles:rt.distanceMeters/1609.34,hrs:parseInt(rt.duration)/3600};
     st.textContent="";render();
+    if(limitNote){const left=todo.filter(p=>!(p.q in geo)).length;st.textContent=left+" saved place"+(left===1?" isn't":"s aren't")+" on the map yet, so they're not in these results. "+limitNote}
   }catch(e){st.className="status err";st.textContent=e.message+""}
   finally{$("go").disabled=false}
 }
