@@ -486,6 +486,7 @@ function guessPlace(cap,creator){
   let pin="";
   for(const l of lines){const m=l.match(/(?:📍|📌|🏠|🏪|\bLocation\s*[:\-]|\bAddress\s*[:\-]|\bWhere\s*[:\-])\s*(.+)/i);if(m){pin=m[1];break}}
   if(pin){
+    {const h=pin.match(/@([\w.]+)/);if(h&&!/official|partner/i.test(h[1]))out.handle=h[1].replace(/\.$/,"")}
     pin=pin.split(/\s#|\s@[\w.]*official|\s@[\w.]*partner/i)[0];
     const c=clean(pin);
     out.query=c;
@@ -501,10 +502,17 @@ function guessPlace(cap,creator){
   if(!out.name){
     const sponsorish=u=>/official|brand|partner|sponsor|^celsius|drink|energy/i.test(u);
     const tags=[...cap.matchAll(/@([\w.]+)/g)].map(m=>({u:m[1],i:m.index})).filter(t=>t.u.toLowerCase()!==creator.toLowerCase()&&!sponsorish(t.u)&&!/#(?:ad|sponsored|\w*partner)\b/i.test(cap.slice(t.i,t.i+60)));
-    if(tags.length)out.name=tags[0].u.replace(/[._]+/g," ").trim().replace(/\b\w/g,c=>c.toUpperCase());
+    if(tags.length){out.name=tags[0].u.replace(/[._]+/g," ").trim().replace(/\b\w/g,c=>c.toUpperCase());out.handle=tags[0].u}
   }
   if(!out.query)out.query=out.name;
   return out;
+}
+// Read a tagged business's Instagram profile for its address (falls back quietly if Instagram says no).
+async function profileLookup(handle){
+  try{const r=await api("/profile",{username:handle});const j=await r.json();if(!j||j.blocked||j.error)return null;
+    let address=j.address||"";if(!address&&j.bio)address=guessPlace(j.bio,"").address;
+    return {name:j.name||"",address};
+  }catch(e){return null}
 }
 function resetForm(){pinQuery="";lastCaption="";$("addForm").reset();editingId=null;dupOk=false;$("saveBtn").textContent="Save place";$("addTitle").textContent="Add a place";$("cancelEdit").hidden=true;$("capBox").hidden=true;$("addrPicks").innerHTML="";$("fKind").dispatchEvent(new Event("change"))}
 function startEdit(p){
@@ -558,6 +566,8 @@ $("readReel").addEventListener("click",async()=>{
       if(g.name&&!$("fName").value)$("fName").value=g.name;
       if(g.address&&!$("fAddr").value)$("fAddr").value=g.address;
       pinQuery=g.query||"";
+      if(!$("fAddr").value&&g.handle){box.textContent+="\n\nChecking @"+g.handle+"'s profile for an address…";const pr=await profileLookup(g.handle);box.textContent=box.textContent.replace(/\n\nChecking @[\w.]+'s profile for an address…$/,"");
+        if(pr&&pr.address){$("fAddr").value=pr.address;if(pr.name&&$("fName").value===g.name)$("fName").value=pr.name;$("addStatus").className="status";$("addStatus").textContent="Address from @"+g.handle+"'s Instagram profile."}}
       if($("fName").value&&!$("fAddr").value)$("findAddr").click();}
   }catch(e){box.textContent=e.message}
   b.disabled=false;b.textContent="Read reel";
@@ -572,7 +582,8 @@ $("findAddr").addEventListener("click",async()=>{
   }
   if(!q){out.innerHTML='<p class="small">Type the place\'s name first, then tap Find address.</p>';$("fName").focus();return}
   b.disabled=true;b.textContent="Searching…";out.innerHTML="";
-  try{const r=await api("/find",{q:q+(/\b(ny|nyc|nj|pa|ct|new york|brooklyn|queens|manhattan|bronx|staten island|long island)\b/i.test(q)?"":" near Long Island NY")});const j=await r.json();
+  const hint=/\b(ny|nyc|nj|pa|ct|new york|brooklyn|queens|manhattan|bronx|staten island|long island)\b/i.test(q)?"":(lastCaption&&locHint(lastCaption))||"";
+  try{const r=await api("/find",{q:q+(hint?" "+hint:/\b(ny|nyc|nj|pa|ct|new york|brooklyn|queens|manhattan|bronx|staten island|long island)\b/i.test(q)?"":" near Long Island NY")});const j=await r.json();
     const ps=(j.places||[]);
     out.innerHTML=ps.length?'<p class="small" style="margin:8px 0 4px">Tap the right one:</p>'+ps.map((p,i)=>`<button type="button" class="btn2 pick" data-i="${i}" style="display:block;width:100%;text-align:left;margin-top:6px"><b>${esc(p.displayName&&p.displayName.text||"")}</b><br><span class="small">${esc(p.formattedAddress||"")}</span></button>`).join(""):'<p class="small">No match found. Type the address yourself.</p>';
     out.onclick=e=>{const k=e.target.closest(".pick");if(!k)return;const p=ps[+k.dataset.i];$("fAddr").value=p.formattedAddress||"";if(p.displayName&&p.displayName.text)$("fName").value=p.displayName.text;out.innerHTML=""};
@@ -672,6 +683,7 @@ async function impRun(){
     await Promise.all(q.slice(i,i+3).map(async it=>{
       const g=guessPlace(it.cap,it.owner||"");
       let query=g.address?(g.name?g.name+" ":"")+g.address:g.query||g.name,fromCap=false;
+      if(!g.address&&g.handle&&!it.q1){const pr=await profileLookup(g.handle);if(pr&&pr.address){g.address=pr.address;if(pr.name)g.name=pr.name;query=g.name+" "+pr.address}}
       if(!query||it.q1){query=captionQuery(it);fromCap=true;it.capTried=true}
       if(!query){it.status="none";return}
       if(!g.address&&!/\b[A-Z]{2}\b|\d{5}/.test(query)){const h=locHint(it.cap);if(h)query+=" "+h}
